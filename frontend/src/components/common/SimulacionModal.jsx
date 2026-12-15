@@ -17,14 +17,6 @@ function parseDiseno(val) {
   return p.length >= 1 ? p : [{ m:true }, { m:true }];
 }
 
-/**
-- Formatea una medida adaptativamente:
--   - Si es entera         → sin decimales      ("54", "540")
--   - Si tiene decimales   → hasta `dec` máx.   ("54,5", "54,25")
- *
-- `dec` es el TOPE máximo (no fuerza ceros a la derecha).
-- Default: 1 decimal para mm, 2 para cm.
- */
 function fmtVal(val, unit, dec) {
   if (val == null || val === '?') return val;
   const n = typeof val === 'number' ? val : parseFloat(val);
@@ -37,7 +29,6 @@ function fmtVal(val, unit, dec) {
   }).format(converted);
 }
 
-/** Formatea un valor que ya está en cm, sin conversión, adaptativo. */
 function fmtCm(cm, maxDec = 1) {
   const v = parseFloat(cm) || 0;
   return new Intl.NumberFormat('es-CO', {
@@ -55,7 +46,7 @@ const T = {
   orange:'#92400E', green:'#166534', greenPale:'#DCFCE7',
   red:'#B91C1C', redPale:'#FEE2E2',
   textPri:'#111827', textSec:'#374151', textMut:'#6B7280', textDim:'#9CA3AF',
-  canvas3DBg:'#060C14',
+  canvas3DBg:'#070B12',
   font:"'JetBrains Mono','Fira Code','Courier New',monospace",
   fontSans:"'Barlow','Segoe UI',system-ui,sans-serif",
 };
@@ -161,9 +152,8 @@ export async function generarReportePDF(ventana, calculo, unit = 'cm') {
       const { data } = await apiModule.default.get(`/ventanas/${ventana.id_ventana}/materiales`);
       materialesCosto = Array.isArray(data) ? data : [];
     }
-  } catch (_) { /* sin costos, el PDF sigue */ }
+  } catch (_) {}
 
-  const fecha = new Date().toLocaleDateString('es-CO',{year:'numeric',month:'long',day:'numeric'});
   const cvt = v => { if (v==null||v==='?') return v; const n=parseFloat(v); return isNaN(n)?v:unit==='mm'?n*10:n; };
   const fmt = (v, dec) => {
     const c = cvt(v);
@@ -180,13 +170,7 @@ export async function generarReportePDF(ventana, calculo, unit = 'cm') {
   const did = ventana.diseno||(ID_TO_NAME[ventana.id_diseno||ventana.id_diseño])||'XX';
   const svgStr = buildSVGStr(did,`${A} ${uLabel}`,`${H} ${uLabel}`);
   const sC = s=>({'MARCO':'#1e293b','MARCO 744':'#1e293b','NAVE MÓVIL':'#92400e','NAVE MOVIL':'#92400e','NAVE FIJA':'#1d4ed8','ADAPTADOR':'#6d28d9'}[s]||'#374151');
-  const sCLight = s=>({'MARCO':'#dbeafe','MARCO 744':'#dbeafe','NAVE MÓVIL':'#fed7aa','NAVE MOVIL':'#fed7aa','NAVE FIJA':'#ede9fe','ADAPTADOR':'#cffafe'}[s]||'#f1f5f9');
   const sCStr = s=>({'MARCO':'#2563eb','MARCO 744':'#1d4ed8','NAVE MÓVIL':'#ea580c','NAVE MOVIL':'#ea580c','NAVE FIJA':'#7c3aed','ADAPTADOR':'#0891b2'}[s]||'#64748b');
-  const rows = perf.map((p,i)=>{
-    const res = typeof p.resultado==='number'?fmt(p.resultado):p.resultado;
-    const formulaShown = convertFormulaToUnit(p.formula, unit) || '—';
-    return `<tr style="background:${i%2===0?'#fff':'#f8fafc'}"><td style="padding:6px 9px;color:#94a3b8;text-align:center;font-size:.75rem;font-family:monospace">P-${String(3500+i).padStart(4,'0')}</td><td style="padding:6px 9px"><span style="background:${sC(p.seccion)};color:#fff;font-size:.6rem;font-weight:700;padding:2px 6px;border-radius:3px;text-transform:uppercase;font-family:monospace">${p.seccion||''}</span><div style="font-weight:700;font-size:.88rem;color:#0f172a;margin-top:2px">${p.ubicacion}</div></td><td style="padding:6px 9px;text-align:center;font-weight:700;font-family:monospace">0${p.cantidad}</td><td style="padding:6px 9px;font-family:monospace;font-size:.75rem;color:#64748b">${formulaShown}</td><td style="padding:6px 9px;text-align:right;font-weight:700;color:#2563eb;font-size:1rem;font-family:monospace">${res} <span style="font-size:.65rem;color:#94a3b8">${uLabel}</span></td></tr>`;
-  }).join('');
 
   const BARRA_MM = 6000;
   const KERF_MM = 3;
@@ -232,8 +216,6 @@ export async function generarReportePDF(ventana, calculo, unit = 'cm') {
   const totalU=barrasPDF.reduce((s,b)=>s+b.usado,0);
   const totalD=totalB*BARRA_MM;
   const pctOpt=Math.round((totalU/totalD)*100);
-  const optColor = pctOpt>=80?'#16a34a':pctOpt>=60?'#ca8a04':pctOpt>=40?'#2563eb':'#dc2626';
-  const optLabel = pctOpt>=80?'MÁXIMO APROVECHAMIENTO':pctOpt>=60?'USO MODERADO':pctOpt>=40?'RESIDUO REUTILIZABLE':'ALTO DESPERDICIO';
 
   const barrasHTML = barrasPDF.map((barra,bi)=>{
     const desp=BARRA_MM-barra.usado;
@@ -267,7 +249,6 @@ export async function generarReportePDF(ventana, calculo, unit = 'cm') {
 
   const cutRowsLand = perf.map((p,i)=>{
     const res = typeof p.resultado==='number'?fmt(p.resultado):p.resultado;
-    const formulaShown = convertFormulaToUnit(p.formula, unit) || '—';
     return `<tr style="background:${i%2===0?'#fff':'#f8fafc'}"><td style="padding:6px 9px;color:#94a3b8;text-align:left;font-size:9px;font-family:'DM Mono',monospace">P-${String(3500+i).padStart(4,'0')}</td><td style="padding:6px 9px"><span style="background:${sC(p.seccion)};color:#fff;font-size:7.5px;font-weight:700;padding:2px 6px;border-radius:3px;font-family:'DM Mono',monospace">${p.seccion||''}</span> <b style="font-size:11.5px;color:#0f172a">${p.ubicacion}</b></td><td style="padding:6px 9px;text-align:center;font-weight:700;font-family:'DM Mono',monospace;font-size:10px">0${p.cantidad}</td><td style="padding:6px 9px;text-align:right;font-weight:700;color:#2563eb;font-size:12.5px;font-family:'DM Mono',monospace">${res} <span style="font-size:8px;color:#94a3b8">${uLabel}</span></td></tr>`;
   }).join('');
 
@@ -353,237 +334,351 @@ td{vertical-align:middle}
 }
 
 /* ─────────────────────────────────────────────────────────────────
-   PBR 3D ENGINE — ULTRA-REALISTIC ARCHITECTURAL RENDERER (2.5D/3D)
+   REALISTIC 3D ARCHITECTURAL STUDIO & VR ENGINE
 ───────────────────────────────────────────────────────────────── */
 const MONO_FONT = "'DM Mono','Courier New',monospace";
-// Scene constants
-const FW=340,FH=215,FD=24,FT=16,VT=10;
-const SL=-FW/2,SR=FW/2,ST=-FH/2,SB=FH/2;
-const IL=SL+FT,IR=SR-FT,IT=ST+FT,IB=SB-FT;
-const ALU=[196,202,210], RIL=[142,162,184];
+const FW = 340, FH = 215, FD = 28, FT = 17, VT = 11;
+const SL = -FW / 2, SR = FW / 2, ST = -FH / 2, SB = FH / 2;
+const IL = SL + FT, IR = SR - FT, IT = ST + FT, IB = SB - FT;
 
-function mkProj(W,H,rotX,rotY){
-  const rx=rotX*Math.PI/180, ry=rotY*Math.PI/180;
-  return (x,y,z)=>{
-    const x1=x*Math.cos(ry)-z*Math.sin(ry);
-    const z1=x*Math.sin(ry)+z*Math.cos(ry);
-    const y2=y*Math.cos(rx)+z1*Math.sin(rx);
-    const z2=-y*Math.sin(rx)+z1*Math.cos(rx);
-    const F=540, sc=F/(F+z2+95);
-    return{px:W/2+x1*sc, py:H/2+y2*sc, sc, z:z2};
+// Paleta Aluminio Anodizado Natural + Acero/Titanio
+const ALU = [205, 211, 219];
+const RIL = [150, 165, 182];
+
+function mkProj(W, H, rotX, rotY) {
+  const rx = (rotX * Math.PI) / 180;
+  const ry = (rotY * Math.PI) / 180;
+  return (x, y, z) => {
+    const x1 = x * Math.cos(ry) - z * Math.sin(ry);
+    const z1 = x * Math.sin(ry) + z * Math.cos(ry);
+    const y2 = y * Math.cos(rx) + z1 * Math.sin(rx);
+    const z2 = -y * Math.sin(rx) + z1 * Math.cos(rx);
+    const F = 560, sc = F / (F + z2 + 105);
+    return { px: W / 2 + x1 * sc, py: H / 2 + y2 * sc, sc, z: z2 };
   };
 }
 
-function pbr(R,G,B,nx,ny,nz,LX,LY,amb=0.26,rough=0.36,metal=0.92){
-  const LZ=0.58;
-  const lenL=Math.hypot(LX,LY,LZ)||1;
-  const lx=LX/lenL, ly=LY/lenL, lz=LZ/lenL;
+function shadeMetal(R, G, B, nx, ny, nz, LX, LY, amb = 0.25, rough = 0.28, metal = 0.94) {
+  const LZ = 0.62;
+  const lLen = Math.hypot(LX, LY, LZ) || 1;
+  const lx = LX / lLen, ly = LY / lLen, lz = LZ / lLen;
 
-  // Difusa + Luz de rebote inferior (sky/ground bounce)
-  const diff=Math.max(0,nx*lx+ny*ly+nz*lz);
-  const bounce=Math.max(0,ny*0.6)*0.14;
+  const ndotl = Math.max(0, nx * lx + ny * ly + nz * lz);
+  const skyBounce = Math.max(0, -ny) * 0.14;
+  const floorBounce = Math.max(0, ny) * 0.10;
 
-  // Vector medio Blinn-Phong para especular metálico nítido
-  const hx=lx, hy=ly, hz=lz+1.0;
-  const lenH=Math.hypot(hx,hy,hz)||1;
-  const ndoth=Math.max(0,(nx*hx+ny*hy+nz*hz)/lenH);
-  const shininess=Math.max(4,48*(1-rough));
-  const spec=Math.pow(ndoth,shininess)*(metal*0.78);
+  // Blinn-Phong specular
+  const hx = lx, hy = ly, hz = lz + 1.0;
+  const hLen = Math.hypot(hx, hy, hz) || 1;
+  const ndoth = Math.max(0, (nx * hx + ny * hy + nz * hz) / hLen);
+  const exp = Math.max(6, 64 * (1 - rough));
+  const spec = Math.pow(ndoth, exp) * (metal * 0.85);
+  const fresnel = Math.pow(1 - Math.abs(nz), 2.5) * 0.16 * metal;
 
-  // Efecto Fresnel en bordes rasantes
-  const fresnel=Math.pow(1-Math.max(0,nz),3)*0.18*metal;
-
-  const f=amb+(1-amb)*diff+bounce;
-  return`rgb(${Math.min(255,(R*f+(spec+fresnel)*245)|0)},${Math.min(255,(G*f+(spec+fresnel)*248)|0)},${Math.min(255,(B*f+(spec+fresnel)*255)|0)})`;
+  const light = amb + (1 - amb) * ndotl + skyBounce + floorBounce;
+  return `rgb(${Math.min(255, (R * light + (spec + fresnel) * 250) | 0)},${Math.min(255, (G * light + (spec + fresnel) * 252) | 0)},${Math.min(255, (B * light + (spec + fresnel) * 255) | 0)})`;
 }
 
-function faceP(ctx,verts,fill,stk,lw=0.6,wire=false){
-  if(!verts||verts.length<3)return verts;
-  ctx.beginPath();ctx.moveTo(verts[0].px,verts[0].py);
-  for(let i=1;i<verts.length;i++)ctx.lineTo(verts[i].px,verts[i].py);
+function poly3D(ctx, pts, fill, stroke, lw = 0.6, wire = false) {
+  if (!pts || pts.length < 3) return pts;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].px, pts[0].py);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].px, pts[i].py);
   ctx.closePath();
-  if(wire){ctx.strokeStyle=stk||'rgba(96,165,250,.45)';ctx.lineWidth=0.65;ctx.stroke();}
-  else{ctx.fillStyle=fill;ctx.fill();if(stk){ctx.strokeStyle=stk;ctx.lineWidth=lw;ctx.stroke();}}
-  return verts;
-}
-
-function box3D(ctx,proj,x1,y1,z1,x2,y2,z2,R,G,B,a=1,LX=0.55,LY=-0.70,rough=0.36,metal=0.92,wire=false){
-  ctx.globalAlpha=a;
-  const P=v=>proj(v[0],v[1],v[2]);
-  const s=(nx,ny,nz)=>pbr(R,G,B,nx,ny,nz,LX,LY,0.26,rough,metal);
-  faceP(ctx,[[x1,y1,z2],[x2,y1,z2],[x2,y2,z2],[x1,y2,z2]].map(P),s(0,0,-1),null,0.5,wire);
-  faceP(ctx,[[x1,y1,z1],[x2,y1,z1],[x2,y1,z2],[x1,y1,z2]].map(P),s(0,-1,0),'rgba(255,255,255,.14)',0.45,wire);
-  faceP(ctx,[[x1,y2,z1],[x2,y2,z1],[x2,y2,z2],[x1,y2,z2]].map(P),s(0,1,0),'rgba(0,0,0,.22)',0.5,wire);
-  faceP(ctx,[[x1,y1,z1],[x1,y1,z2],[x1,y2,z2],[x1,y2,z1]].map(P),s(-1,0,0),'rgba(0,0,0,.15)',0.45,wire);
-  faceP(ctx,[[x2,y1,z1],[x2,y1,z2],[x2,y2,z2],[x2,y2,z1]].map(P),s(1,0,0),'rgba(255,255,255,.10)',0.45,wire);
-  const fv=faceP(ctx,[[x1,y1,z1],[x2,y1,z1],[x2,y2,z1],[x1,y2,z1]].map(P),s(0,0,1),'rgba(15,23,42,.22)',0.55,wire);
-  if(fv&&!wire){
-    // Bisel superior metálico
-    ctx.beginPath();ctx.moveTo(fv[0].px,fv[0].py);ctx.lineTo(fv[1].px,fv[1].py);
-    ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=1.0;ctx.stroke();
-
-    // Reflejo anisotrópico de aluminio cepillado dinámico con Luz X
-    const gr=ctx.createLinearGradient(fv[0].px,fv[0].py,fv[2].px,fv[2].py);
-    const highlightPos=Math.max(0.15,Math.min(0.85,0.5+LX*0.35));
-    gr.addColorStop(0,'rgba(255,255,255,0)');
-    gr.addColorStop(Math.max(0,highlightPos-0.14),'rgba(255,255,255,0.03)');
-    gr.addColorStop(highlightPos,'rgba(255,255,255,0.22)');
-    gr.addColorStop(Math.min(1,highlightPos+0.14),'rgba(255,255,255,0.03)');
-    gr.addColorStop(1,'rgba(0,0,0,0.08)');
-    ctx.beginPath();
-    fv.forEach((p,i)=>i?ctx.lineTo(p.px,p.py):ctx.moveTo(p.px,p.py));
-    ctx.closePath();
-    ctx.fillStyle=gr;ctx.fill();
-
-    // Canaletas / ranuras de extrusión arquitectónica en perfiles largos
-    const w3d=x2-x1, h3d=y2-y1;
-    if(w3d>24&&h3d>=7&&h3d<=22){
-      const g1=[[x1+3,y1+h3d*.34,z1],[x2-3,y1+h3d*.34,z1]].map(P);
-      const g2=[[x1+3,y1+h3d*.66,z1],[x2-3,y1+h3d*.66,z1]].map(P);
-      ctx.strokeStyle='rgba(0,0,0,.18)';ctx.lineWidth=0.65;
-      ctx.beginPath();ctx.moveTo(g1[0].px,g1[0].py);ctx.lineTo(g1[1].px,g1[1].py);ctx.stroke();
-      ctx.strokeStyle='rgba(255,255,255,.22)';
-      ctx.beginPath();ctx.moveTo(g2[0].px,g2[0].py);ctx.lineTo(g2[1].px,g2[1].py);ctx.stroke();
-    } else if(h3d>24&&w3d>=7&&w3d<=22){
-      const g1=[[x1+w3d*.34,y1+3,z1],[x1+w3d*.34,y2-3,z1]].map(P);
-      const g2=[[x1+w3d*.66,y1+3,z1],[x1+w3d*.66,y2-3,z1]].map(P);
-      ctx.strokeStyle='rgba(0,0,0,.18)';ctx.lineWidth=0.65;
-      ctx.beginPath();ctx.moveTo(g1[0].px,g1[0].py);ctx.lineTo(g1[1].px,g1[1].py);ctx.stroke();
-      ctx.strokeStyle='rgba(255,255,255,.22)';
-      ctx.beginPath();ctx.moveTo(g2[0].px,g2[0].py);ctx.lineTo(g2[1].px,g2[1].py);ctx.stroke();
+  if (wire) {
+    ctx.strokeStyle = stroke || 'rgba(125,211,252,.5)';
+    ctx.lineWidth = 0.65;
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = lw;
+      ctx.stroke();
     }
   }
-  ctx.globalAlpha=1;
+  return pts;
 }
 
-function glassPBR(ctx,proj,x1,y1,z1,x2,y2,z2,isMov,a=1,wire=false,LX=0.55){
-  ctx.globalAlpha=a;
-  const P=v=>proj(v[0],v[1],v[2]);
-  const gv=[[x1,y1,z1],[x2,y1,z1],[x2,y2,z1],[x1,y2,z1]].map(P);
+/**
+ * Perfil metálico 3D con corte inglete 45°, brillo anisotrópico y canaletas reales
+ */
+function profile3D(ctx, proj, x1, y1, z1, x2, y2, z2, R, G, B, a = 1, LX = 0.55, LY = -0.70, rough = 0.28, metal = 0.94, wire = false, miter = null) {
+  ctx.globalAlpha = a;
+  const P = v => proj(v[0], v[1], v[2]);
+  const s = (nx, ny, nz) => shadeMetal(R, G, B, nx, ny, nz, LX, LY, 0.25, rough, metal);
 
-  if(wire){
-    ctx.beginPath();gv.forEach((p,i)=>i?ctx.lineTo(p.px,p.py):ctx.moveTo(p.px,p.py));ctx.closePath();
-    ctx.strokeStyle=isMov?'rgba(56,189,248,.65)':'rgba(148,163,184,.45)';ctx.lineWidth=0.7;ctx.stroke();
-    ctx.globalAlpha=1;
+  // Caras laterales / profundidad (orden Z correcto)
+  poly3D(ctx, [[x1, y1, z2], [x2, y1, z2], [x2, y2, z2], [x1, y2, z2]].map(P), s(0, 0, -1), null, 0.5, wire);
+  poly3D(ctx, [[x1, y1, z1], [x2, y1, z1], [x2, y1, z2], [x1, y1, z2]].map(P), s(0, -1, 0), 'rgba(255,255,255,.18)', 0.45, wire);
+  poly3D(ctx, [[x1, y2, z1], [x2, y2, z1], [x2, y2, z2], [x1, y2, z2]].map(P), s(0, 1, 0), 'rgba(0,0,0,.35)', 0.5, wire);
+  poly3D(ctx, [[x1, y1, z1], [x1, y1, z2], [x1, y2, z2], [x1, y2, z1]].map(P), s(-1, 0, 0), 'rgba(0,0,0,.22)', 0.45, wire);
+  poly3D(ctx, [[x2, y1, z1], [x2, y1, z2], [x2, y2, z2], [x2, y2, z1]].map(P), s(1, 0, 0), 'rgba(255,255,255,.14)', 0.45, wire);
+
+  const fv = poly3D(ctx, [[x1, y1, z1], [x2, y1, z1], [x2, y2, z1], [x1, y2, z1]].map(P), s(0, 0, 1), 'rgba(15,23,42,.32)', 0.6, wire);
+
+  if (fv && !wire) {
+    // 1. Filo especular en arista superior
+    ctx.beginPath();
+    ctx.moveTo(fv[0].px, fv[0].py);
+    ctx.lineTo(fv[1].px, fv[1].py);
+    ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    ctx.lineWidth = 1.05;
+    ctx.stroke();
+
+    // 2. Degradado metálico de aluminio anodizado con reflejo especular
+    const gr = ctx.createLinearGradient(fv[0].px, fv[0].py, fv[2].px, fv[2].py);
+    const specPos = Math.max(0.15, Math.min(0.85, 0.48 + LX * 0.35));
+    gr.addColorStop(0, 'rgba(255,255,255,0.06)');
+    gr.addColorStop(Math.max(0, specPos - 0.12), 'rgba(255,255,255,0.02)');
+    gr.addColorStop(specPos, 'rgba(255,255,255,0.28)');
+    gr.addColorStop(Math.min(1, specPos + 0.12), 'rgba(0,0,0,0.04)');
+    gr.addColorStop(1, 'rgba(0,0,0,0.16)');
+    ctx.beginPath();
+    fv.forEach((p, i) => (i ? ctx.lineTo(p.px, p.py) : ctx.moveTo(p.px, p.py)));
+    ctx.closePath();
+    ctx.fillStyle = gr;
+    ctx.fill();
+
+    // 3. Ranuras reales de extrusión de perfil arquitectónico
+    const w3d = x2 - x1, h3d = y2 - y1;
+    if (w3d > 26 && h3d >= 8 && h3d <= 22) {
+      const r1 = [[x1 + 2, y1 + h3d * 0.28, z1], [x2 - 2, y1 + h3d * 0.28, z1]].map(P);
+      const r2 = [[x1 + 2, y1 + h3d * 0.72, z1], [x2 - 2, y1 + h3d * 0.72, z1]].map(P);
+      ctx.strokeStyle = 'rgba(0,0,0,.26)';
+      ctx.lineWidth = 0.75;
+      ctx.beginPath(); ctx.moveTo(r1[0].px, r1[0].py); ctx.lineTo(r1[1].px, r1[1].py); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.32)';
+      ctx.beginPath(); ctx.moveTo(r2[0].px, r2[0].py); ctx.lineTo(r2[1].px, r2[1].py); ctx.stroke();
+    } else if (h3d > 26 && w3d >= 8 && w3d <= 22) {
+      const r1 = [[x1 + w3d * 0.28, y1 + 2, z1], [x1 + w3d * 0.28, y2 - 2, z1]].map(P);
+      const r2 = [[x1 + w3d * 0.72, y1 + 2, z1], [x1 + w3d * 0.72, y2 - 2, z1]].map(P);
+      ctx.strokeStyle = 'rgba(0,0,0,.26)';
+      ctx.lineWidth = 0.75;
+      ctx.beginPath(); ctx.moveTo(r1[0].px, r1[0].py); ctx.lineTo(r1[1].px, r1[1].py); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.32)';
+      ctx.beginPath(); ctx.moveTo(r2[0].px, r2[0].py); ctx.lineTo(r2[1].px, r2[1].py); ctx.stroke();
+    }
+
+    // 4. Línea de unión a 45° (inglete) en esquinas del marco
+    if (miter === 'top' || miter === 'bot') {
+      const d = Math.min(h3d, 16);
+      const mL = miter === 'top'
+        ? [[x1, y1, z1], [x1 + d, y2, z1]].map(P)
+        : [[x1, y2, z1], [x1 + d, y1, z1]].map(P);
+      const mR = miter === 'top'
+        ? [[x2, y1, z1], [x2 - d, y2, z1]].map(P)
+        : [[x2, y2, z1], [x2 - d, y1, z1]].map(P);
+      ctx.strokeStyle = 'rgba(15,23,42,.42)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.moveTo(mL[0].px, mL[0].py); ctx.lineTo(mL[1].px, mL[1].py); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mR[0].px, mR[0].py); ctx.lineTo(mR[1].px, mR[1].py); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+/**
+ * Cristal templado arquitectónico con paisaje/cielo reflejado HDRI y canto verde
+ */
+function architecturalGlass(ctx, proj, x1, y1, z1, x2, y2, z2, isMov, a = 1, wire = false, LX = 0.55, rotY = -32) {
+  ctx.globalAlpha = a;
+  const P = v => proj(v[0], v[1], v[2]);
+  const gv = [[x1, y1, z1], [x2, y1, z1], [x2, y2, z1], [x1, y2, z1]].map(P);
+
+  if (wire) {
+    ctx.beginPath();
+    gv.forEach((p, i) => (i ? ctx.lineTo(p.px, p.py) : ctx.moveTo(p.px, p.py)));
+    ctx.closePath();
+    ctx.strokeStyle = isMov ? 'rgba(56,189,248,.65)' : 'rgba(148,163,184,.45)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
     return;
   }
 
-  // Cara trasera del vidrio (espesor físico real)
-  const gb=[[x1,y1,z2],[x2,y1,z2],[x2,y2,z2],[x1,y2,z2]].map(P);
-  faceP(ctx,gb,isMov?'rgba(14,116,144,0.22)':'rgba(30,41,59,0.16)',null);
+  // Cara trasera del vidrio (cámara de aire / espesor real)
+  const gb = [[x1, y1, z2], [x2, y1, z2], [x2, y2, z2], [x1, y2, z2]].map(P);
+  poly3D(ctx, gb, isMov ? 'rgba(12, 74, 110, 0.25)' : 'rgba(15, 23, 42, 0.22)', null);
 
-  // Canto verde-azulado característico del vidrio templado arquitectónico
-  faceP(ctx,[[x1,y1,z1],[x2,y1,z1],[x2,y1,z2],[x1,y1,z2]].map(P),'rgba(45,212,191,0.35)',null);
-  faceP(ctx,[[x2,y1,z1],[x2,y1,z2],[x2,y2,z2],[x2,y2,z1]].map(P),'rgba(20,184,166,0.28)',null);
+  // Canto verde esmeralda templado en bordes del vidrio
+  poly3D(ctx, [[x1, y1, z1], [x2, y1, z1], [x2, y1, z2], [x1, y1, z2]].map(P), 'rgba(20, 184, 166, 0.42)', null);
+  poly3D(ctx, [[x2, y1, z1], [x2, y1, z2], [x2, y2, z2], [x2, y2, z1]].map(P), 'rgba(13, 148, 136, 0.35)', null);
 
-  // Superficie principal con tinte arquitectónico + Fresnel
-  const gr=ctx.createLinearGradient(gv[0].px,gv[0].py,gv[2].px,gv[2].py);
-  if(isMov){
-    gr.addColorStop(0,'rgba(56,189,248,0.32)');
-    gr.addColorStop(0.5,'rgba(2,132,199,0.22)');
-    gr.addColorStop(1,'rgba(12,74,110,0.36)');
+  // Tinte base del vidrio templado (azul-gris arquitectónico)
+  const baseGr = ctx.createLinearGradient(gv[0].px, gv[0].py, gv[2].px, gv[2].py);
+  if (isMov) {
+    baseGr.addColorStop(0, 'rgba(56, 189, 248, 0.34)');
+    baseGr.addColorStop(0.5, 'rgba(14, 116, 144, 0.24)');
+    baseGr.addColorStop(1, 'rgba(8, 47, 73, 0.38)');
   } else {
-    gr.addColorStop(0,'rgba(148,163,184,0.24)');
-    gr.addColorStop(0.5,'rgba(71,85,105,0.16)');
-    gr.addColorStop(1,'rgba(30,41,59,0.28)');
+    baseGr.addColorStop(0, 'rgba(148, 163, 184, 0.26)');
+    baseGr.addColorStop(0.5, 'rgba(51, 65, 85, 0.18)');
+    baseGr.addColorStop(1, 'rgba(15, 23, 42, 0.32)');
   }
 
-  ctx.beginPath();gv.forEach((p,i)=>i?ctx.lineTo(p.px,p.py):ctx.moveTo(p.px,p.py));ctx.closePath();
-  ctx.fillStyle=gr;ctx.fill();
+  ctx.beginPath();
+  gv.forEach((p, i) => (i ? ctx.lineTo(p.px, p.py) : ctx.moveTo(p.px, p.py)));
+  ctx.closePath();
+  ctx.fillStyle = baseGr;
+  ctx.fill();
 
-  // Oclusión ambiental perimetral + reflejo HDRI dinámico
+  // Interior recortado del cristal: reflejo de cielo HDRI + horizonte + brillos diagonales
   ctx.save();
   ctx.clip();
-  ctx.strokeStyle='rgba(2,6,23,0.45)';
-  ctx.lineWidth=4.5;
-  ctx.stroke();
 
-  const shift=LX*26;
-  const pW=gv[1].px-gv[0].px;
-  const rf1X=gv[0].px+pW*0.12+shift;
-  const rf2X=gv[0].px+pW*0.46+shift;
+  const minX = Math.min(gv[0].px, gv[3].px);
+  const maxX = Math.max(gv[1].px, gv[2].px);
+  const minY = Math.min(gv[0].py, gv[1].py);
+  const maxY = Math.max(gv[2].py, gv[3].py);
+  const pW = Math.max(1, maxX - minX);
+  const pH = Math.max(1, maxY - minY);
 
-  const rf=ctx.createLinearGradient(rf1X,gv[0].py,rf2X,gv[3].py);
-  rf.addColorStop(0,'rgba(255,255,255,0)');
-  rf.addColorStop(0.25,'rgba(255,255,255,0.34)');
-  rf.addColorStop(0.45,'rgba(224,242,254,0.12)');
-  rf.addColorStop(0.65,'rgba(255,255,255,0.22)');
-  rf.addColorStop(1,'rgba(255,255,255,0)');
+  // Reflejo de horizonte exterior sutil (cielo superior / suelo oscuro inferior)
+  const envGr = ctx.createLinearGradient(0, minY, 0, maxY);
+  envGr.addColorStop(0, 'rgba(186, 230, 253, 0.24)');
+  envGr.addColorStop(0.54, 'rgba(224, 242, 254, 0.08)');
+  envGr.addColorStop(0.56, 'rgba(15, 23, 42, 0.26)');
+  envGr.addColorStop(1, 'rgba(2, 6, 23, 0.14)');
+  ctx.fillStyle = envGr;
+  ctx.fillRect(minX, minY, pW, pH);
+
+  // Haz de luz HDRI diagonal que se mueve con el ángulo de cámara y Luz X
+  const shift = LX * 24 + (rotY + 32) * 0.55;
+  const band1 = minX + pW * 0.10 + shift;
+  const band2 = minX + pW * 0.44 + shift;
+  const shine = ctx.createLinearGradient(band1, minY, band2, maxY);
+  shine.addColorStop(0, 'rgba(255,255,255,0)');
+  shine.addColorStop(0.28, 'rgba(255,255,255,0.34)');
+  shine.addColorStop(0.45, 'rgba(255,255,255,0.08)');
+  shine.addColorStop(0.62, 'rgba(255,255,255,0.20)');
+  shine.addColorStop(1, 'rgba(255,255,255,0)');
 
   ctx.beginPath();
-  ctx.moveTo(rf1X,gv[0].py-10);
-  ctx.lineTo(rf2X,gv[0].py-10);
-  ctx.lineTo(rf2X-pW*0.22,gv[3].py+10);
-  ctx.lineTo(rf1X-pW*0.22,gv[3].py+10);
+  ctx.moveTo(band1, minY - 8);
+  ctx.lineTo(band2, minY - 8);
+  ctx.lineTo(band2 - pW * 0.24, maxY + 8);
+  ctx.lineTo(band1 - pW * 0.24, maxY + 8);
   ctx.closePath();
-  ctx.fillStyle=rf;ctx.fill();
+  ctx.fillStyle = shine;
+  ctx.fill();
+
+  // Sombra interior de empaque de caucho/neopreno (oclusión ambiental)
+  ctx.strokeStyle = 'rgba(2, 6, 23, 0.55)';
+  ctx.lineWidth = 5.5;
+  ctx.stroke();
   ctx.restore();
 
-  // Filo especular del cristal
-  ctx.beginPath();gv.forEach((p,i)=>i?ctx.lineTo(p.px,p.py):ctx.moveTo(p.px,p.py));ctx.closePath();
-  ctx.strokeStyle=isMov?'rgba(186,230,253,0.48)':'rgba(203,213,225,0.32)';ctx.lineWidth=0.85;ctx.stroke();
+  // Bisel luminoso del cristal
+  ctx.beginPath();
+  gv.forEach((p, i) => (i ? ctx.lineTo(p.px, p.py) : ctx.moveTo(p.px, p.py)));
+  ctx.closePath();
+  ctx.strokeStyle = isMov ? 'rgba(186, 230, 253, 0.55)' : 'rgba(203, 213, 225, 0.36)';
+  ctx.lineWidth = 0.9;
+  ctx.stroke();
 
-  ctx.globalAlpha=1;
+  ctx.globalAlpha = 1;
 }
 
-function drawScrew(ctx,proj,x,y,z){
-  const p=proj(x,y,z);const r=4.2*p.sc;
-  const g=ctx.createRadialGradient(p.px-r*.35,p.py-r*.35,.4,p.px,p.py,r);
-  g.addColorStop(0,'#cbd5e1');g.addColorStop(.55,'#64748b');g.addColorStop(1,'#1e293b');
-  ctx.beginPath();ctx.arc(p.px,p.py,r,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
-  ctx.strokeStyle='rgba(15,23,42,.75)';ctx.lineWidth=0.65;ctx.stroke();
-  ctx.strokeStyle='rgba(15,23,42,.85)';ctx.lineWidth=0.95;
+/**
+ * Cierre Caracol / Manija Arquitectónica Realista en Acero Inoxidable / Grafito
+ */
+function drawLatch(ctx, proj, hx, hy, zFront, a = 1, LX = 0.55, LY = -0.70, wire = false) {
+  // Base empotrada oscura
+  profile3D(ctx, proj, hx - 2, hy - 27, zFront, hx + 9.5, hy + 27, zFront + 2.5, 45, 55, 72, a, LX, LY, 0.32, 0.9, wire);
+  // Cuerpo principal acero satinado
+  profile3D(ctx, proj, hx - 3, hy - 17, zFront + 2.5, hx + 11.5, hy + 17, zFront + 6.5, 115, 128, 145, a, LX, LY, 0.24, 0.95, wire);
+  // Gatillo cromado brillante
+  profile3D(ctx, proj, hx - 0.5, hy - 13, zFront + 6.5, hx + 4.2, hy + 3, zFront + 11, 232, 238, 245, a, LX, LY, 0.12, 0.98, wire);
+
+  if (!wire && a > 0.35) {
+    [hy - 23.5, hy + 23.5].forEach(ty => drawScrew(ctx, proj, hx + 3.8, ty, zFront + 2.6));
+  }
+}
+
+function drawScrew(ctx, proj, x, y, z) {
+  const p = proj(x, y, z);
+  const r = 4.0 * p.sc;
+  const g = ctx.createRadialGradient(p.px - r * 0.35, p.py - r * 0.35, 0.4, p.px, p.py, r);
+  g.addColorStop(0, '#e2e8f0');
+  g.addColorStop(0.55, '#64748b');
+  g.addColorStop(1, '#0f172a');
   ctx.beginPath();
-  ctx.moveTo(p.px-r*.55,p.py-r*.2);ctx.lineTo(p.px+r*.55,p.py+r*.2);
-  ctx.moveTo(p.px+r*.2,p.py-r*.55);ctx.lineTo(p.px-r*.2,p.py+r*.55);
+  ctx.arc(p.px, p.py, r, 0, Math.PI * 2);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(2,6,23,.8)';
+  ctx.lineWidth = 0.65;
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(15,23,42,.9)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(p.px - r * 0.55, p.py - r * 0.2);
+  ctx.lineTo(p.px + r * 0.55, p.py + r * 0.2);
+  ctx.moveTo(p.px + r * 0.2, p.py - r * 0.55);
+  ctx.lineTo(p.px - r * 0.2, p.py + r * 0.55);
   ctx.stroke();
 }
 
-function drawWheel(ctx,proj,x,y,z,wire=false){
-  const p=proj(x,y,z);
-  if(wire){
-    ctx.strokeStyle='rgba(96,165,250,.65)';ctx.lineWidth=.7;
-    ctx.beginPath();ctx.ellipse(p.px,p.py,8.5*p.sc,5.5*p.sc,0,0,Math.PI*2);ctx.stroke();
-    ctx.beginPath();ctx.ellipse(p.px,p.py,5*p.sc,3.2*p.sc,0,0,Math.PI*2);ctx.stroke();
+function drawWheel(ctx, proj, x, y, z, wire = false) {
+  const p = proj(x, y, z);
+  if (wire) {
+    ctx.strokeStyle = 'rgba(96,165,250,.65)';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath(); ctx.ellipse(p.px, p.py, 8.5 * p.sc, 5.5 * p.sc, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(p.px, p.py, 5 * p.sc, 3.2 * p.sc, 0, 0, Math.PI * 2); ctx.stroke();
     return;
   }
-  const g=ctx.createRadialGradient(p.px-p.sc,p.py-p.sc,.5,p.px,p.py,8.5*p.sc);
-  g.addColorStop(0,'#94a3b8');g.addColorStop(.6,'#334155');g.addColorStop(1,'#0f172a');
-  ctx.beginPath();ctx.ellipse(p.px,p.py,8.5*p.sc,5.5*p.sc,0,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
-  ctx.strokeStyle='rgba(0,0,0,.65)';ctx.lineWidth=0.65;ctx.stroke();
-  const ig=ctx.createRadialGradient(p.px-p.sc*.4,p.py-p.sc*.4,.5,p.px,p.py,5.2*p.sc);
-  ig.addColorStop(0,'#e2e8f0');ig.addColorStop(1,'#475569');
-  ctx.beginPath();ctx.ellipse(p.px,p.py,5.2*p.sc,3.3*p.sc,0,0,Math.PI*2);ctx.fillStyle=ig;ctx.fill();
-  ctx.beginPath();ctx.ellipse(p.px,p.py,2.1*p.sc,1.4*p.sc,0,0,Math.PI*2);ctx.fillStyle='#0f172a';ctx.fill();
+  const g = ctx.createRadialGradient(p.px - p.sc, p.py - p.sc, 0.5, p.px, p.py, 8.5 * p.sc);
+  g.addColorStop(0, '#94a3b8');
+  g.addColorStop(0.6, '#334155');
+  g.addColorStop(1, '#0f172a');
+  ctx.beginPath(); ctx.ellipse(p.px, p.py, 8.5 * p.sc, 5.5 * p.sc, 0, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 0.65; ctx.stroke();
+
+  const ig = ctx.createRadialGradient(p.px - p.sc * 0.4, p.py - p.sc * 0.4, 0.5, p.px, p.py, 5.2 * p.sc);
+  ig.addColorStop(0, '#f1f5f9');
+  ig.addColorStop(1, '#475569');
+  ctx.beginPath(); ctx.ellipse(p.px, p.py, 5.2 * p.sc, 3.3 * p.sc, 0, 0, Math.PI * 2); ctx.fillStyle = ig; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(p.px, p.py, 2.1 * p.sc, 1.4 * p.sc, 0, 0, Math.PI * 2); ctx.fillStyle = '#0f172a'; ctx.fill();
 }
 
-function label3D(ctx,px,py,txt,col,a=1,sz=8){
-  ctx.globalAlpha=Math.max(0,Math.min(1,a));
-  ctx.font=`600 ${sz}px ${MONO_FONT}`;
-  const tw=ctx.measureText(txt).width+14;
-  ctx.fillStyle='rgba(4,10,22,.92)';
-  ctx.beginPath();if(ctx.roundRect)ctx.roundRect(px-tw/2,py-9,tw,18,4);else ctx.rect(px-tw/2,py-9,tw,18);
-  ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=0.75;ctx.stroke();
-  ctx.fillStyle='#f8fafc';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText(txt,px,py);ctx.globalAlpha=1;
+function label3D(ctx, px, py, txt, col, a = 1, sz = 8) {
+  ctx.globalAlpha = Math.max(0, Math.min(1, a));
+  ctx.font = `600 ${sz}px ${MONO_FONT}`;
+  const tw = ctx.measureText(txt).width + 14;
+  ctx.fillStyle = 'rgba(4, 10, 22, 0.92)';
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(px - tw / 2, py - 9, tw, 18, 4);
+  else ctx.rect(px - tw / 2, py - 9, tw, 18);
+  ctx.fill();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 0.75;
+  ctx.stroke();
+  ctx.fillStyle = '#f8fafc';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(txt, px, py);
+  ctx.globalAlpha = 1;
 }
 
-function getPanelDir(panels,i){
-  const NP=panels.length;
-  let lf=-1,rf=NP;
-  for(let j=i-1;j>=0;j--)if(!panels[j].m){lf=j;break;}
-  for(let j=i+1;j<NP;j++)if(!panels[j].m){rf=j;break;}
-  if(lf===-1&&rf===NP)return i<NP/2?1:-1;
-  if(lf===-1)return 1;if(rf===NP)return -1;
-  return(i-lf)<=(rf-i)?-1:1;
+function getPanelDir(panels, i) {
+  const NP = panels.length;
+  let lf = -1, rf = NP;
+  for (let j = i - 1; j >= 0; j--) if (!panels[j].m) { lf = j; break; }
+  for (let j = i + 1; j < NP; j++) if (!panels[j].m) { rf = j; break; }
+  if (lf === -1 && rf === NP) return i < NP / 2 ? 1 : -1;
+  if (lf === -1) return 1;
+  if (rf === NP) return -1;
+  return (i - lf) <= (rf - i) ? -1 : 1;
 }
 
-function easeCubic(t){ return t<.5?2*t*t:-1+(4-2*t)*t; }
+function easeCubic(t) { return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; }
 
 /* ─────────────────────────────────────────────────────────────────
    UNIFIED 3D CANVAS COMPONENT
-- Assembled view + Explode in SAME canvas
-- Click piece → fly-out with spotlight + glow
 ───────────────────────────────────────────────────────────────── */
 function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, onToggleExpand }) {
   const panels = parseDiseno(diseno);
@@ -591,7 +686,7 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
 
   const cvRef       = useRef(null);
   const wrapRef     = useRef(null);
-  const rotRef      = useRef({ x: 22, y: -32 });
+  const rotRef      = useRef({ x: 18, y: -28 });
   const dragRef     = useRef(null);
   const hovRef      = useRef(-1);
 
@@ -614,7 +709,7 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
   const LYRef       = useRef(-0.70);
   const wireRef     = useRef(false);
   const lblRef      = useRef(true);
-  const envRef      = useRef(false);
+  const envRef      = useRef(true); // Activo por defecto para mostrar el entorno arquitectónico VR
   const accRef      = useRef(true);
   const explActiveRef = useRef(false);
 
@@ -631,7 +726,7 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
   const [explodeOn,  setExplodeOn]  = useState(false);
   const [showLbl,    setShowLbl]    = useState(true);
   const [wire,       setWire]       = useState(false);
-  const [env,        setEnv]        = useState(false);
+  const [env,        setEnv]        = useState(true);
   const [showAcc,    setShowAcc]    = useState(true);
   const [LXs,        setLXs]        = useState(55);
   const [LYs,        setLYs]        = useState(-70);
@@ -668,7 +763,7 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
     buildRef.current=0; buildDoneRef.current=false;
     openRef.current={}; sparksRef.current=[];
     setBuildDone(false); setBuildPct(0);
-    const dur=2700, t0=Date.now();
+    const dur=2400, t0=Date.now();
     function tick(){
       const t=Math.min((Date.now()-t0)/dur,1);
       buildRef.current=easeCubic(t);
@@ -694,7 +789,7 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
 
   function animExplode(tgt){
     if(explodeRAF.current)cancelAnimationFrame(explodeRAF.current);
-    const from=explodeRef.current, dur=1100, t0=Date.now();
+    const from=explodeRef.current, dur=1050, t0=Date.now();
     function step(){
       const t=Math.min((Date.now()-t0)/dur,1);
       explodeRef.current=from+(tgt-from)*easeCubic(t);
@@ -723,41 +818,43 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
 
     list.push({ id:0, name:'Cabezal',     col:'#cbd5e1', cx:0,       cy:ST+FT/2-62*ex, cz:-13*ex,
       draw(ctx,proj,a,fly){ const oy=-62*ex+fly.y,oz=-13*ex+fly.z,ox=fly.x;
-        box3D(ctx,proj,SL+ox,ST+oy,-FD*.55+oz,SR+ox,ST+FT+oy,oz,...ALU,a,LXRef.current,LYRef.current,.34,.92,wireRef.current);
+        profile3D(ctx,proj,SL+ox,ST+oy,-FD*.55+oz,SR+ox,ST+FT+oy,FD*.2+oz,...ALU,a,LXRef.current,LYRef.current,.28,.94,wireRef.current,'top');
         if((ex>.25||fly.act)&&a>.3)label3D(ctx,proj(ox,ST+FT/2+oy,oz).px,proj(ox,ST+FT/2+oy,oz).py,'CABEZAL','#cbd5e1',(ex>.25?Math.min(1,(ex-.25)/.4):0)*a+fly.la); }
     });
     list.push({ id:1, name:'Sillar',      col:'#cbd5e1', cx:0,       cy:SB-FT/2+62*ex, cz:0,
       draw(ctx,proj,a,fly){ const oy=62*ex+fly.y,ox=fly.x,oz=fly.z;
-        box3D(ctx,proj,SL+ox,SB-FT+oy,-FD*.55+oz,SR+ox,SB+oy,oz,...ALU,a,LXRef.current,LYRef.current,.34,.92,wireRef.current);
+        profile3D(ctx,proj,SL+ox,SB-FT+oy,-FD*.55+oz,SR+ox,SB+oy,FD*.2+oz,...ALU,a,LXRef.current,LYRef.current,.28,.94,wireRef.current,'bot');
         if((ex>.25||fly.act)&&a>.3)label3D(ctx,proj(ox,SB-FT/2+oy,oz).px,proj(ox,SB-FT/2+oy,oz).py,'SILLAR','#cbd5e1',(ex>.25?Math.min(1,(ex-.25)/.4):0)*a+fly.la); }
     });
     list.push({ id:2, name:'Jamba izq.',  col:'#cbd5e1', cx:SL+FT/2-90*ex, cy:0, cz:0,
       draw(ctx,proj,a,fly){ const ox=-90*ex+fly.x,oy=fly.y,oz=fly.z;
-        box3D(ctx,proj,SL+ox,ST+FT,-FD*.55+oz,SL+FT+ox,SB-FT,oz,...ALU,a,LXRef.current,LYRef.current,.34,.92,wireRef.current);
+        profile3D(ctx,proj,SL+ox,ST+FT,-FD*.55+oz,SL+FT+ox,SB-FT,FD*.2+oz,...ALU,a,LXRef.current,LYRef.current,.28,.94,wireRef.current);
         if((ex>.25||fly.act)&&a>.3)label3D(ctx,proj(SL+FT/2+ox,(ST+FT+SB-FT)/2,oz).px,proj(SL+FT/2+ox,(ST+FT+SB-FT)/2,oz).py,'JAMBA IZQ.','#cbd5e1',(ex>.25?Math.min(1,(ex-.25)/.4):0)*a+fly.la); }
     });
     list.push({ id:3, name:'Jamba der.',  col:'#cbd5e1', cx:SR-FT/2+90*ex, cy:0, cz:0,
       draw(ctx,proj,a,fly){ const ox=90*ex+fly.x,oy=fly.y,oz=fly.z;
-        box3D(ctx,proj,SR-FT+ox,ST+FT,-FD*.55+oz,SR+ox,SB-FT,oz,...ALU,a,LXRef.current,LYRef.current,.34,.92,wireRef.current);
+        profile3D(ctx,proj,SR-FT+ox,ST+FT,-FD*.55+oz,SR+ox,SB-FT,FD*.2+oz,...ALU,a,LXRef.current,LYRef.current,.28,.94,wireRef.current);
         if((ex>.25||fly.act)&&a>.3)label3D(ctx,proj(SR-FT/2+ox,(ST+FT+SB-FT)/2,oz).px,proj(SR-FT/2+ox,(ST+FT+SB-FT)/2,oz).py,'JAMBA DER.','#cbd5e1',(ex>.25?Math.min(1,(ex-.25)/.4):0)*a+fly.la); }
     });
     list.push({ id:4, name:'Riel superior',col:'#7aa8c8', cx:0, cy:IT+4-32*ex, cz:-43*ex,
       draw(ctx,proj,a,fly){ const oy=-32*ex+fly.y,oz=-43*ex+fly.z,ox=fly.x;
-        box3D(ctx,proj,IL+ox,IT+oy,oz,IR+ox,IT+8+oy,oz-FD*.4,...RIL,a,LXRef.current,LYRef.current,.42,.82,wireRef.current);
+        profile3D(ctx,proj,IL+ox,IT+oy,FD*.15+oz,IR+ox,IT+7+oy,-FD*.45+oz,...RIL,a,LXRef.current,LYRef.current,.36,.85,wireRef.current);
         if((ex>.25||fly.act)&&a>.3)label3D(ctx,proj(ox,IT+4+oy,oz).px,proj(ox,IT+4+oy,oz).py,'RIEL SUP.','#7aa8c8',(ex>.25?Math.min(1,(ex-.25)/.4):0)*a+fly.la); }
     });
     list.push({ id:5, name:'Riel inferior',col:'#7aa8c8', cx:0, cy:IB-4+32*ex, cz:-43*ex,
       draw(ctx,proj,a,fly){ const oy=32*ex+fly.y,oz=-43*ex+fly.z,ox=fly.x;
-        box3D(ctx,proj,IL+ox,IB-8+oy,oz,IR+ox,IB+oy,oz-FD*.4,...RIL,a,LXRef.current,LYRef.current,.42,.82,wireRef.current);
+        profile3D(ctx,proj,IL+ox,IB-7+oy,FD*.15+oz,IR+ox,IB+oy,-FD*.45+oz,...RIL,a,LXRef.current,LYRef.current,.36,.85,wireRef.current);
         if((ex>.25||fly.act)&&a>.3)label3D(ctx,proj(ox,IB-4+oy,oz).px,proj(ox,IB-4+oy,oz).py,'RIEL INF.','#7aa8c8',(ex>.25?Math.min(1,(ex-.25)/.4):0)*a+fly.la); }
     });
 
     panels.forEach((panel,i)=>{
       const cxN = i-(NP-1)/2;
       const exX = cxN*90*ex;
-      const pZ  = -78*ex - i*18*ex;
+      // Carril Z real: hojas móviles (X) corren en carril delantero (+4.5), hojas fijas (0) en carril trasero (-4.5)
+      const trackZ = panel.m ? 4.5 : -4.5;
+      const pZ  = trackZ - 78*ex - i*18*ex;
       const PL  = IL+pw*i+exX, PR=PL+pw, PT=IT, PB=IB;
-      const PC  = panel.m?[38,105,212]:[71,85,105];
+      const PC  = panel.m?[42,115,224]:[78,92,112];
       const pCol= panel.m?'#38bdf8':'#94a3b8';
       const pNm = panel.m?`Hoja X${i+1}`:`Hoja O${i+1}`;
 
@@ -766,19 +863,19 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
         draw(ctx,proj,a,fly){
           const ox=fly.x,oy=fly.y,oz=pZ+fly.z;
           const pl=PL+ox,pr=PR+ox,pt=PT+oy,pb=PB+oy;
-          box3D(ctx,proj,pl,pt,oz-FD*.56,pl+VT,pb,oz,...PC,a,LXRef.current,LYRef.current,.30,.92,wireRef.current);
-          box3D(ctx,proj,pr-VT,pt,oz-FD*.56,pr,pb,oz,...PC,a,LXRef.current,LYRef.current,.30,.92,wireRef.current);
-          box3D(ctx,proj,pl+VT,pt,oz-FD*.56,pr-VT,pt+VT,oz,...PC,a,LXRef.current,LYRef.current,.30,.92,wireRef.current);
-          box3D(ctx,proj,pl+VT,pb-VT,oz-FD*.56,pr-VT,pb,oz,...PC,a,LXRef.current,LYRef.current,.30,.92,wireRef.current);
+          profile3D(ctx,proj,pl,pt,oz-FD*.35,pl+VT,pb,oz+FD*.22,...PC,a,LXRef.current,LYRef.current,.26,.94,wireRef.current);
+          profile3D(ctx,proj,pr-VT,pt,oz-FD*.35,pr,pb,oz+FD*.22,...PC,a,LXRef.current,LYRef.current,.26,.94,wireRef.current);
+          profile3D(ctx,proj,pl+VT,pt,oz-FD*.35,pr-VT,pt+VT,oz+FD*.22,...PC,a,LXRef.current,LYRef.current,.26,.94,wireRef.current,'top');
+          profile3D(ctx,proj,pl+VT,pb-VT,oz-FD*.35,pr-VT,pb,oz+FD*.22,...PC,a,LXRef.current,LYRef.current,.26,.94,wireRef.current,'bot');
           if(!wireRef.current){
             ctx.globalAlpha=a;
-            [[pt+VT+1.5,pt+VT+3.5],[pb-VT-3.5,pb-VT-1.5]].forEach(([ya,yb])=>{
-              const sv=[[pl+VT,ya,oz],[pr-VT,ya,oz],[pr-VT,yb,oz],[pl+VT,yb,oz]].map(v=>proj(v[0],v[1],v[2]));
-              faceP(ctx,sv,'rgba(15,23,42,.92)','rgba(71,85,105,.45)',.4);
+            [[pt+VT+1.2,pt+VT+3.2],[pb-VT-3.2,pb-VT-1.2]].forEach(([ya,yb])=>{
+              const sv=[[pl+VT,ya,oz+FD*.2],[pr-VT,ya,oz+FD*.2],[pr-VT,yb,oz+FD*.2],[pl+VT,yb,oz+FD*.2]].map(v=>proj(v[0],v[1],v[2]));
+              poly3D(ctx,sv,'rgba(10,15,25,.95)','rgba(71,85,105,.5)',.45);
             });
             ctx.globalAlpha=1;
           }
-          glassPBR(ctx,proj,pl+VT,pt+VT,oz,pr-VT,pb-VT,oz-FD*.45,panel.m,a,wireRef.current,LXRef.current);
+          architecturalGlass(ctx,proj,pl+VT,pt+VT,oz+FD*.12,pr-VT,pb-VT,oz-FD*.22,panel.m,a,wireRef.current,LXRef.current,rotRef.current.y);
           if((ex>.25||fly.act)&&a>.3)label3D(ctx,proj((pl+pr)/2,(pt+pb)/2,oz).px,proj((pl+pr)/2,(pt+pb)/2,oz).py,pNm,pCol,(ex>.25?Math.min(1,(ex-.25)/.4):0)*a+fly.la*.5);
         }
       });
@@ -788,36 +885,20 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
         cx:(PL+PR)/2, cy:(PT+PB)/2, cz:vidZ,
         draw(ctx,proj,a,fly){
           const oz2=vidZ+fly.z,ox=fly.x,oy=fly.y;
-          glassPBR(ctx,proj,PL+VT+ox,PT+VT+oy,oz2,PR-VT+ox,PB-VT+oy,oz2-8,panel.m,a,wireRef.current,LXRef.current);
+          architecturalGlass(ctx,proj,PL+VT+ox,PT+VT+oy,oz2,PR-VT+ox,PB-VT+oy,oz2-8,panel.m,a,wireRef.current,LXRef.current,rotRef.current.y);
           if((ex>.4||fly.act)&&a>.3)label3D(ctx,proj((PL+PR)/2+ox,(PT+PB)/2+oy,oz2).px,proj((PL+PR)/2+ox,(PT+PB)/2+oy,oz2).py,`VIDRIO ${i+1}`,'#7dd3fc',(ex>.4?Math.min(1,(ex-.4)/.4):0)*a+fly.la*.5);
         }
       });
 
       if(panel.m){
         const HX=i===NP-1?PL+11:PR-20, HY=(PT+PB)/2;
-        const hdlZ=pZ-30*ex, hdlOX=cxN*20*ex;
+        const hdlZ=pZ+FD*.22-30*ex, hdlOX=cxN*20*ex;
 
         list.push({ id:10+i*5+2, name:`Manejador H${i+1}`, col:'#94a3b8', isPanel:true, panelIdx:i,
           cx:HX+5+hdlOX, cy:HY, cz:hdlZ,
           draw(ctx,proj,a,fly){
-            const oz3=hdlZ+fly.z,ox=fly.x+hdlOX,oy=fly.y;
-            box3D(ctx,proj,HX-1.5+ox,HY-26+oy,oz3,HX+9+ox,HY+26+oy,oz3+2,71,85,105,a,LXRef.current,LYRef.current,.32,.90,wireRef.current);
-            box3D(ctx,proj,HX-2.5+ox,HY-16+oy,oz3+2,HX+11+ox,HY+16+oy,oz3+6,100,116,139,a,LXRef.current,LYRef.current,.28,.94,wireRef.current);
-            box3D(ctx,proj,HX-.5+ox,HY-13+oy,oz3+5.5,HX+3.5+ox,HY+3+oy,oz3+9.5,226,232,240,a,LXRef.current,LYRef.current,.14,.96,wireRef.current);
-            if(!wireRef.current&&a>.4){
-              [HY-23,HY+23].forEach(ty=>{
-                const tp=proj(HX+3.5+ox,ty+oy,oz3+1);
-                const rg=ctx.createRadialGradient(tp.px-tp.sc,tp.py-tp.sc,.5,tp.px,tp.py,4.5*tp.sc);
-                rg.addColorStop(0,'#cbd5e1');rg.addColorStop(.5,'#475569');rg.addColorStop(1,'#0f172a');
-                ctx.globalAlpha=a;ctx.beginPath();ctx.arc(tp.px,tp.py,4.5*tp.sc,0,Math.PI*2);ctx.fillStyle=rg;ctx.fill();
-                ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=.8;ctx.stroke();
-                ctx.strokeStyle='rgba(15,23,42,.85)';ctx.lineWidth=1;
-                ctx.beginPath();ctx.moveTo(tp.px-2.8*tp.sc,tp.py);ctx.lineTo(tp.px+2.8*tp.sc,tp.py);ctx.stroke();
-                ctx.beginPath();ctx.moveTo(tp.px,tp.py-2.8*tp.sc);ctx.lineTo(tp.px,tp.py+2.8*tp.sc);ctx.stroke();
-                ctx.globalAlpha=1;
-              });
-            }
-            if((ex>.45||fly.act)&&a>.3)label3D(ctx,proj(HX+5+ox,HY+oy,oz3+4).px,proj(HX+5+ox,HY+oy,oz3+4).py,'MANEJADOR','#cbd5e1',(ex>.45?Math.min(1,(ex-.45)/.4):0)*a+fly.la*.5);
+            drawLatch(ctx,proj,HX+hdlOX+fly.x,HY+fly.y,hdlZ+fly.z,a,LXRef.current,LYRef.current,wireRef.current);
+            if((ex>.45||fly.act)&&a>.3)label3D(ctx,proj(HX+5+hdlOX+fly.x,HY+fly.y,hdlZ+fly.z+4).px,proj(HX+5+hdlOX+fly.x,HY+fly.y,hdlZ+fly.z+4).py,'MANEJADOR','#cbd5e1',(ex>.45?Math.min(1,(ex-.45)/.4):0)*a+fly.la*.5);
           }
         });
 
@@ -863,300 +944,12 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
     return bp*(1-ease*.84);
   }
 
-  function timeToSky(t){
-    function lc(a,b,p){const pa=a.match(/[\da-f]{2}/gi).map(h=>parseInt(h,16));const pb=b.match(/[\da-f]{2}/gi).map(h=>parseInt(h,16));return`rgb(${pa.map((v,i)=>(v+(pb[i]-v)*p)|0).join(',')})`;}
-    if(t<.08) return{top:'#0a0a1a',bot:'#1a1230',gr:'#0d0d18',grDk:'#050508',glT:'rgba(20,20,50,.7)',glB:'rgba(10,10,30,.8)',gR:20,gG:30,gB:15};
-    if(t<.2){const p2=(t-.08)/.12;return{top:lc('#0a0a1a','#1a1260',p2),bot:lc('#1a1230','#ff7020',p2),gr:lc('#0d0d18','#3a2820',p2),grDk:lc('#050508','#1a1010',p2),glT:`rgba(${(20+p2*60)|0},${(20+p2*40)|0},${(50+p2*20)|0},.6)`,glB:`rgba(${(10+p2*40)|0},${(10+p2*30)|0},${(30+p2*10)|0},.7)`,gR:(20+p2*30)|0,gG:(30+p2*50)|0,gB:(15+p2*20)|0};}
-    if(t<.35){const p2=(t-.2)/.15;return{top:lc('#1a1260','#4488cc',p2),bot:lc('#ff7020','#88ccff',p2),gr:lc('#3a2820','#5a6840',p2),grDk:lc('#1a1010','#2a3820',p2),glT:`rgba(${(80+p2*80)|0},${(120+p2*80)|0},${(200+p2*40)|0},.45)`,glB:`rgba(${(40+p2*40)|0},${(80+p2*60)|0},${(160+p2*40)|0},.5)`,gR:(50+p2*30)|0,gG:(80+p2*60)|0,gB:(35+p2*20)|0};}
-    if(t<.65) return{top:'#1a7aff',bot:'#b8e8ff',gr:'#6a8050',grDk:'#3a5028',glT:'rgba(140,190,240,.38)',glB:'rgba(100,160,220,.45)',gR:80,gG:140,gB:55};
-    if(t<.8){const p2=(t-.65)/.15;return{top:lc('#1a7aff','#ff8820',p2),bot:lc('#b8e8ff','#ff6020',p2),gr:lc('#6a8050','#7a6040',p2),grDk:lc('#3a5028','#4a3820',p2),glT:`rgba(${(140-p2*60)|0},${(130-p2*60)|0},${(200-p2*80)|0},.4)`,glB:`rgba(${(100-p2*40)|0},${(90-p2*50)|0},${(160-p2*60)|0},.5)`,gR:(80+p2*20)|0,gG:(140-p2*60)|0,gB:(55-p2*20)|0};}
-    const p2=(t-.8)/.2;return{top:lc('#ff8820','#0a0a1a',p2),bot:lc('#ff6020','#1a1230',p2),gr:lc('#7a6040','#0d0d18',p2),grDk:lc('#4a3820','#050508',p2),glT:`rgba(${(80-p2*60)|0},${(70-p2*50)|0},${(120-p2*70)|0},.5)`,glB:`rgba(${(60-p2*50)|0},${(50-p2*40)|0},${(90-p2*60)|0},.6)`,gR:(100-p2*80)|0,gG:(80-p2*50)|0,gB:(35-p2*20)|0};
-  }
-
-  function drawBricks(ctx,wx,wy,ww,wh){
-    const bW=40,bH=17,mortar=3;
-    for(let row=0;row*(bH+mortar)<wh;row++){
-      const offset=row%2===0?0:bW/2;
-      for(let col=-1;col*(bW+mortar)<ww+bW;col++){
-        const bx=wx+offset+col*(bW+mortar),by=wy+row*(bH+mortar);
-        const clx=Math.max(bx,wx),cly=Math.max(by,wy);
-        const crx=Math.min(bx+bW,wx+ww),cry=Math.min(by+bH,wy+wh);
-        if(crx<=clx||cry<=cly)continue;
-        const v=Math.sin(col*7.3+row*13.1)*.08+Math.cos(col*3.1-row*5.7)*.05;
-        const r=(168+v*80)|0,g=(88+v*40)|0,bv=(62+v*30)|0;
-        ctx.fillStyle=`rgb(${Math.min(255,r)},${Math.min(255,g)},${Math.min(255,bv)})`;
-        ctx.fillRect(clx,cly,crx-clx,cry-cly);
-        ctx.fillStyle='rgba(255,200,150,.07)';ctx.fillRect(clx,cly,crx-clx,2);
-        ctx.fillStyle='rgba(0,0,0,.14)';ctx.fillRect(clx,cry-2,crx-clx,2);
-      }
-    }
-    for(let row=0;row*(bH+mortar)<=wh;row++){ctx.fillStyle='rgba(195,178,155,.55)';ctx.fillRect(wx,wy+row*(bH+mortar)+bH,ww,mortar);}
-  }
-
-  function startWallBuild(){
-    wallDoneRef.current = new Set();
-    wallStepRef.current = 0;
-    wallDoneAllRef.current = false;
-    setWallLog('');
-    scheduleWallStep();
-  }
-
-  function getWallSteps(){
-    const base=['wall','rough','repello','cabezal','sillar','jamba_izq','jamba_der','riel_sup','riel_inf'];
-    panels.forEach((_,i)=>base.push(`panel_${i}`));
-    base.push('sellado','acabado');
-    return base;
-  }
-
-  const WALL_NAMES={wall:'Muro de ladrillo',rough:'Vano bruto',repello:'Repello reveals',cabezal:'Perfil cabezal ALU',sillar:'Perfil sillar ALU',jamba_izq:'Jamba izquierda ALU',jamba_der:'Jamba derecha ALU',riel_sup:'Riel superior guía',riel_inf:'Riel inferior carril',sellado:'Sellado silicona',acabado:'Acabado final'};
-
-  function scheduleWallStep(){
-    const steps=getWallSteps();
-    if(wallStepRef.current>=steps.length){ wallDoneAllRef.current=true; setWallLog('✓ Instalación completada'); return; }
-    const delay=wallStepRef.current===0?500:360;
-    setTimeout(()=>{
-      const s=steps[wallStepRef.current];
-      if(s){
-        wallDoneRef.current.add(s);
-        const pNm=s.startsWith('panel_')?panels[+s.split('_')[1]]?`Hoja X${+s.split('_')[1]+1}`:`Hoja O${+s.split('_')[1]+1}`:(WALL_NAMES[s]||s);
-        setWallLog('▶ '+pNm.toUpperCase());
-        forceR(n=>n+1);
-      }
-      wallStepRef.current++;
-      scheduleWallStep();
-    }, delay);
-  }
-
-  function drawWall(ctx, W, H){
-    ctx.clearRect(0,0,W,H);
-    const t=timeRef.current;
-    const amb=ambRef.current;
-    const sky=timeToSky(t);
-
-    const skyGr=ctx.createLinearGradient(0,0,0,H*.62);
-    skyGr.addColorStop(0,sky.top);skyGr.addColorStop(1,sky.bot);
-    ctx.fillStyle=skyGr;ctx.fillRect(0,0,W,H*.62);
-
-    const sunX=W*(.1+t*.8),sunY=H*(.05+.16*(1-Math.sin(t*Math.PI)));
-    if(t>.08&&t<.92){
-      const sg=ctx.createRadialGradient(sunX,sunY,2,sunX,sunY,t>.5?26:18);
-      sg.addColorStop(0,t<.15||t>.85?'rgba(255,140,60,.95)':'rgba(255,230,120,.92)');
-      sg.addColorStop(.5,t<.15||t>.85?'rgba(255,100,30,.5)':'rgba(255,210,80,.4)');
-      sg.addColorStop(1,'rgba(0,0,0,0)');
-      ctx.beginPath();ctx.arc(sunX,sunY,t>.5?26:18,0,Math.PI*2);ctx.fillStyle=sg;ctx.fill();
-    }
-
-    const groundY=H*.68;
-    const grdGr=ctx.createLinearGradient(0,groundY,0,H);
-    grdGr.addColorStop(0,sky.gr);grdGr.addColorStop(1,sky.grDk);
-    ctx.fillStyle=grdGr;ctx.fillRect(0,groundY,W,H-groundY);
-    for(let i=0;i<W;i+=4){ctx.fillStyle=`rgba(${sky.gR},${sky.gG},${sky.gB},${.18+Math.sin(i*.3)*.07})`;ctx.fillRect(i,groundY-1,2,3);}
-
-    const D=wallDoneRef.current;
-    if(!D.has('wall'))return;
-
-    const wX=W*.11,wY=H*.07,wW=W*.78,wH=H*.62;
-
-    ctx.fillStyle=`rgba(0,0,0,${(.4+t*.25)*amb*.35})`;ctx.fillRect(wX+14,wY+14,wW,wH);
-
-    const wallFill=D.has('acabado')?'rgba(218,205,180,1)':'rgba(155,138,115,1)';
-    ctx.fillStyle=wallFill;ctx.fillRect(wX,wY,wW,wH);
-    drawBricks(ctx,wX,wY,wW,wH);
-
-    const wl=ctx.createLinearGradient(wX,wY,wX+wW,wY+wH);
-    const la=(.12+t*.09)*amb;
-    wl.addColorStop(0,`rgba(255,230,180,${la})`);wl.addColorStop(.5,'rgba(0,0,0,0)');wl.addColorStop(1,`rgba(0,0,0,${la*.6})`);
-    ctx.fillStyle=wl;ctx.fillRect(wX,wY,wW,wH);
-
-    const openW=wW*.40,openH=wH*.50;
-    const oX=wX+(wW-openW)/2,oY=wY+(wH-openH)/2;
-    const depth=16;
-
-    if(D.has('rough')){
-      ctx.fillStyle='rgba(105,90,70,1)';ctx.fillRect(oX-depth,oY-depth,openW+depth*2,depth);
-      ctx.fillStyle='rgba(95,82,62,1)';ctx.fillRect(oX-depth,oY,depth,openH);
-      ctx.fillStyle='rgba(118,105,82,1)';ctx.fillRect(oX+openW,oY,depth,openH);
-      ctx.fillStyle='rgba(95,82,62,1)';ctx.fillRect(oX-depth,oY+openH,openW+depth*2,depth);
-      const intCol=t>.1&&t<.9?'rgba(32,22,14,.92)':'rgba(8,4,2,.97)';
-      ctx.fillStyle=intCol;ctx.fillRect(oX,oY,openW,openH);
-      if(t>.2&&t<.8){
-        const ig=ctx.createRadialGradient(oX+openW/2,oY+openH*.65,0,oX+openW/2,oY+openH*.65,openW*.65);
-        ig.addColorStop(0,'rgba(255,200,100,.20)');ig.addColorStop(1,'rgba(0,0,0,0)');
-        ctx.fillStyle=ig;ctx.fillRect(oX,oY,openW,openH);
-      }
-    }
-
-    if(D.has('repello')){
-      ctx.fillStyle='rgba(192,180,160,1)';
-      ctx.fillRect(oX-depth,oY,depth-1,openH);
-      ctx.fillRect(oX+openW+1,oY,depth-1,openH);
-      ctx.fillRect(oX-depth,oY-depth,openW+depth*2,depth-1);
-      ctx.fillRect(oX-depth,oY+openH+1,openW+depth*2,depth-1);
-    }
-
-    const pT=13,rT=7;
-    const aluH='#e8eae8',aluM='#c8ccc8',aluD='#9aa09a';
-
-    function prof3D(x,y,w,h,face='front'){
-      if(face==='top'||face==='bot'){
-        ctx.fillStyle=face==='top'?aluH:aluD;ctx.fillRect(x,y,w,h*.6);
-        ctx.fillStyle=aluM;ctx.fillRect(x,y+h*.6,w,h*.4);
-        ctx.fillStyle='rgba(0,0,0,.12)';ctx.fillRect(x,face==='top'?y+h:y,w,2);
-        ctx.fillStyle='rgba(0,0,0,.1)';ctx.fillRect(x+4,face==='top'?y+h*.35:y+h*.2,w-8,2);
-      } else {
-        ctx.fillStyle=face==='left'?aluH:aluD;ctx.fillRect(x,y,w*.6,h);
-        ctx.fillStyle=aluM;ctx.fillRect(x+w*.6,y,w*.4,h);
-        ctx.fillStyle='rgba(0,0,0,.12)';ctx.fillRect(face==='left'?x+w:x,y,2,h);
-        ctx.fillStyle='rgba(0,0,0,.1)';ctx.fillRect(face==='left'?x+w*.35:x+w*.2,y+4,2,h-8);
-      }
-    }
-
-    if(D.has('cabezal')){prof3D(oX,oY,openW,pT,'top');
-      ctx.fillStyle=`rgba(0,0,0,${.18*amb})`;ctx.fillRect(oX+4,oY+pT,openW-4,4);}
-    if(D.has('sillar')){prof3D(oX,oY+openH-pT,openW,pT,'bot');
-      ctx.fillStyle=`rgba(0,0,0,${.1*amb})`;ctx.fillRect(oX,oY+openH-pT-3,openW,3);}
-    if(D.has('jamba_izq')){prof3D(oX,oY,pT,openH,'left');
-      ctx.fillStyle=`rgba(0,0,0,${.15*amb})`;ctx.fillRect(oX+pT,oY+4,4,openH-4);}
-    if(D.has('jamba_der')){prof3D(oX+openW-pT,oY,pT,openH,'right');
-      ctx.fillStyle=`rgba(0,0,0,${.08*amb})`;ctx.fillRect(oX+openW-pT-3,oY,3,openH);}
-    if(D.has('riel_sup')){
-      const ry=oY+pT;
-      ctx.fillStyle='#9aacbe';ctx.fillRect(oX+pT,ry,openW-pT*2,rT);
-      ctx.fillStyle='#7a8eaa';ctx.fillRect(oX+pT,ry+rT*.65,openW-pT*2,rT*.35);
-      ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(oX+pT,ry+rT,openW-pT*2,2);
-    }
-    if(D.has('riel_inf')){
-      const ry=oY+openH-pT-rT;
-      ctx.fillStyle='rgba(0,0,0,.12)';ctx.fillRect(oX+pT,ry-2,openW-pT*2,2);
-      ctx.fillStyle='#7a8eaa';ctx.fillRect(oX+pT,ry,openW-pT*2,rT*.35);
-      ctx.fillStyle='#9aacbe';ctx.fillRect(oX+pT,ry+rT*.35,openW-pT*2,rT*.65);
-    }
-
-    const pInnerW=openW-pT*2,pInnerH=openH-pT*2-rT*2;
-    const pBaseX=oX+pT,pBaseY=oY+pT+rT;
-    const panelW=pInnerW/NP;
-
-    panels.forEach((isMov,i)=>{
-      if(!D.has(`panel_${i}`))return;
-      const oa=openRef.current[i]||0;
-      const dir=getPanelDir(panels,i);
-      const slideW=oa*panelW*.82;
-      const drawX=pBaseX+panelW*i+dir*slideW;
-
-      const gX=drawX+5,gY=pBaseY+5,gW=panelW-10,gH=pInnerH-10;
-      const gGr=ctx.createLinearGradient(gX,gY,gX,gY+gH);
-      gGr.addColorStop(0,sky.glT);gGr.addColorStop(1,sky.glB);
-      ctx.fillStyle=gGr;ctx.fillRect(gX,gY,gW,gH);
-      const rfW=gW*.32;
-      const rfGr=ctx.createLinearGradient(gX,gY,gX+rfW,gY+gH*.8);
-      rfGr.addColorStop(0,'rgba(255,255,255,.48)');rfGr.addColorStop(.4,'rgba(255,255,255,.10)');rfGr.addColorStop(1,'rgba(255,255,255,0)');
-      ctx.fillStyle=rfGr;ctx.fillRect(gX,gY,rfW,gH);
-      ctx.strokeStyle=isMov?'rgba(59,130,246,.45)':'rgba(71,85,105,.3)';ctx.lineWidth=1.2;ctx.strokeRect(gX+.6,gY+.6,gW-1.2,gH-1.2);
-
-      const fH=isMov?'#78a8ee':'#7a8498';
-      const fD=isMov?'#3868ac':'#3a4458';
-      [[drawX,pBaseY,panelW,5,'t'],[drawX,pBaseY+pInnerH-5,panelW,5,'b'],[drawX,pBaseY,5,pInnerH,'l'],[drawX+panelW-5,pBaseY,5,pInnerH,'r']].forEach(([px,py,pw,ph,s])=>{
-        ctx.fillStyle=s==='t'||s==='l'?fH:fD;ctx.fillRect(px,py,pw,ph);
-        ctx.fillStyle='rgba(0,0,0,.14)';
-        if(s==='t')ctx.fillRect(px,py+ph-1,pw,1);
-        if(s==='b')ctx.fillRect(px,py,pw,1);
-        if(s==='l')ctx.fillRect(px+pw-1,py,1,ph);
-        if(s==='r')ctx.fillRect(px,py,1,ph);
-      });
-
-      if(isMov){
-        const hX=dir>0?drawX+7:drawX+panelW-16,hY=pBaseY+pInnerH/2;
-        ctx.fillStyle='#2e3848';ctx.fillRect(hX,hY-20,8,40);
-        ctx.fillStyle='#4a5668';ctx.fillRect(hX+1,hY-15,6,30);
-        ctx.fillStyle='rgba(255,255,255,.16)';ctx.fillRect(hX+2,hY-13,2,26);
-        [hY-15,hY+15].forEach(ty=>{
-          ctx.fillStyle='#151c26';ctx.beginPath();ctx.arc(hX+4,ty,2.8,0,Math.PI*2);ctx.fill();
-          ctx.strokeStyle='rgba(80,90,110,.7)';ctx.lineWidth=.7;
-          ctx.beginPath();ctx.moveTo(hX+2.2,ty);ctx.lineTo(hX+5.8,ty);ctx.stroke();
-          ctx.beginPath();ctx.moveTo(hX+4,ty-2);ctx.lineTo(hX+4,ty+2);ctx.stroke();
-        });
-        const pw2=pInnerW/NP;
-        [pBaseX+panelW*i+pw2*.25+dir*slideW, pBaseX+panelW*i+pw2*.72+dir*slideW].forEach(rx=>{
-          ctx.fillStyle='#1e2530';ctx.beginPath();ctx.ellipse(rx,pBaseY+pInnerH+1,5.5,3.5,0,0,Math.PI*2);ctx.fill();
-          ctx.strokeStyle='rgba(0,0,0,.4)';ctx.lineWidth=.5;ctx.stroke();
-          const wg=ctx.createRadialGradient(rx-1,pBaseY+pInnerH,0,rx,pBaseY+pInnerH,4);
-          wg.addColorStop(0,'#4a5260');wg.addColorStop(1,'#252c38');
-          ctx.fillStyle=wg;ctx.beginPath();ctx.ellipse(rx,pBaseY+pInnerH,3.5,2.2,0,0,Math.PI*2);ctx.fill();
-          ctx.beginPath();ctx.ellipse(rx,pBaseY+pInnerH,1.5,.9,0,0,Math.PI*2);ctx.fillStyle='#a0a8b4';ctx.fill();
-        });
-        if(oa>.01){
-          ctx.fillStyle='rgba(0,0,0,.38)';
-          const gapX=dir>0?pBaseX+panelW*i:pBaseX+panelW*i+panelW+dir*slideW;
-          ctx.fillRect(gapX,pBaseY,Math.abs(slideW),pInnerH);
-        }
-        if(hovRef.current===i&&buildDoneRef.current&&!oa){
-          ctx.strokeStyle='rgba(59,130,246,.75)';ctx.lineWidth=1.8;ctx.strokeRect(drawX+1,pBaseY+1,panelW-2,pInnerH-2);
-          ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(drawX+panelW/2-22,pBaseY+pInnerH/2-9,44,18);
-          ctx.fillStyle='#93c5fd';ctx.font=`bold 9px ${MONO_FONT}`;ctx.textAlign='center';ctx.textBaseline='middle';
-          ctx.fillText('ABRIR →',drawX+panelW/2,pBaseY+pInnerH/2);
-        }
-        if(oa>.05){
-          ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(drawX+panelW/2-16,pBaseY+pInnerH/2-9,32,18);
-          ctx.fillStyle='#93c5fd';ctx.font=`bold 9px ${MONO_FONT}`;ctx.textAlign='center';ctx.textBaseline='middle';
-          ctx.fillText(`${Math.round(oa*100)}%`,drawX+panelW/2,pBaseY+pInnerH/2);
-        }
-      }
-    });
-
-    if(D.has('sellado')){
-      ctx.strokeStyle='rgba(25,25,25,.65)';ctx.lineWidth=3.5;ctx.strokeRect(oX+.5,oY+.5,openW-1,openH-1);
-      ctx.strokeStyle='rgba(15,15,15,.4)';ctx.lineWidth=1.5;ctx.strokeRect(oX+2,oY+2,openW-4,openH-4);
-    }
-
-    if(D.has('acabado')){
-      const fc2='rgba(212,198,175,1)';
-      ctx.fillStyle=fc2;
-      ctx.fillRect(oX-depth,oY-depth,depth-1,openH+depth*2);
-      ctx.fillRect(oX+openW+1,oY-depth,depth-1,openH+depth*2);
-      ctx.fillRect(oX-depth,oY-depth,openW+depth*2,depth-1);
-      ctx.fillRect(oX-depth,oY+openH+1,openW+depth*2,depth-1);
-    }
-
-    if(D.has('cabezal')&&t>.12&&t<.88){
-      const sunAngleX=(t-.5)*2;
-      const shadowLen=16*(1-Math.abs(sunAngleX)*.45);
-      const offX=sunAngleX*shadowLen*.75;
-      const sA=.22*(1-Math.abs(t-.5)*1.6)*amb;
-      if(sA>0){
-        ctx.fillStyle=`rgba(0,0,0,${sA})`;
-        ctx.fillRect(oX+Math.max(0,offX),oY-shadowLen*.28,openW-Math.abs(offX),shadowLen*.4);
-        if(offX>0)ctx.fillRect(oX+openW,oY+offX*.25,shadowLen*.6*offX,openH);
-        else if(offX<0)ctx.fillRect(oX+offX*1.05,-offX*.25+oY,shadowLen*.6*Math.abs(offX),openH);
-      }
-    }
-
-    if(showLbl&&wallDoneAllRef.current){
-      ctx.font=`600 8px ${MONO_FONT}`;
-      [[oX+openW/2,oY-22,'CABEZAL ALU','#b2bac8'],[oX+openW/2,oY+openH+18,'SILLAR ALU','#b2bac8'],
-       [oX+openW+54,oY+openH*.35,'VIDRIO 5mm','#60a0d8'],[oX-54,oY+openH*.65,'JAMBA ALU','#b2bac8']
-      ].forEach(([x,y,txt,col])=>{
-        const tw=ctx.measureText(txt).width+10;
-        ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect(x-tw/2,y-7,tw,14);
-        ctx.strokeStyle=col;ctx.lineWidth=.6;ctx.strokeRect(x-tw/2,y-7,tw,14);
-        ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,x,y);
-      });
-      const mc='rgba(96,165,250,.7)';
-      ctx.strokeStyle=mc;ctx.lineWidth=1;ctx.setLineDash([3,3]);
-      ctx.beginPath();ctx.moveTo(oX,oY+openH+32);ctx.lineTo(oX+openW,oY+openH+32);ctx.stroke();
-      [oX,oX+openW].forEach(x=>{ctx.beginPath();ctx.moveTo(x,oY+openH+27);ctx.lineTo(x,oY+openH+37);ctx.stroke();});
-      ctx.setLineDash([]);ctx.fillStyle=mc;ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.font=`600 9px ${MONO_FONT}`;ctx.fillText(`${Math.round(openW/wW*210)} cm`,oX+openW/2,oY+openH+32);
-    }
-  }
-
   /* ── MAIN DRAW ───────────────────────────────────── */
   function draw(){
     const cv=cvRef.current; if(!cv)return;
     const dpr=window.devicePixelRatio||1;
     const W=cv.width/dpr, H=cv.height/dpr;
     const ctx=cv.getContext('2d');
-
-    if(activeViewRef.current===1){ drawWall(ctx,W,H); return; }
 
     ctx.clearRect(0,0,W,H);
 
@@ -1166,6 +959,8 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
     const ex=explodeRef.current;
     const {x:rX, y:rY}=rotRef.current;
     const zoom=zoomRef.current;
+    const tDay=timeRef.current;
+    const ambF=ambRef.current;
 
     ctx.save();
     ctx.translate(W/2,H/2);
@@ -1175,94 +970,138 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
     const proj=mkProj(W,H,rX,rY);
     const IW=IR-IL, pw=IW/NP;
 
-    // 1. Entorno Estudio / Realidad Virtual Arquitectónica
-    if(envRef.current){
-      const eg=ctx.createLinearGradient(0,0,0,H);
-      eg.addColorStop(0,'#07111f');
-      eg.addColorStop(0.55,'#0f253d');
-      eg.addColorStop(0.78,'#0b1829');
-      eg.addColorStop(1,'#040911');
-      ctx.fillStyle=eg;ctx.fillRect(0,0,W,H);
+    // 1. ESCENA ARQUITECTÓNICA / ESTUDIO VR FOTORREALISTA
+    const horY = H * 0.72;
+    if (envRef.current) {
+      // Cielo / Estudio iluminado según hora del día
+      const skyTop = tDay < 0.25 ? '#060c18' : tDay > 0.78 ? '#181024' : '#0b192c';
+      const skyMid = tDay < 0.25 ? '#0e1b30' : tDay > 0.78 ? '#2b1c38' : '#163252';
+      const wallCol = tDay < 0.25 ? '#0a1220' : '#13243b';
 
-      const horY=H*0.74;
-      const horGlow=ctx.createLinearGradient(0,horY-18,0,horY+24);
-      horGlow.addColorStop(0,'rgba(56,189,248,0)');
-      horGlow.addColorStop(0.5,'rgba(56,189,248,0.14)');
-      horGlow.addColorStop(1,'rgba(56,189,248,0)');
-      ctx.fillStyle=horGlow;ctx.fillRect(0,horY-18,W,42);
+      const bgGr = ctx.createLinearGradient(0, 0, 0, horY);
+      bgGr.addColorStop(0, skyTop);
+      bgGr.addColorStop(0.65, skyMid);
+      bgGr.addColorStop(1, wallCol);
+      ctx.fillStyle = bgGr;
+      ctx.fillRect(0, 0, W, horY);
 
-      ctx.strokeStyle='rgba(56,189,248,0.08)';
-      ctx.lineWidth=0.6;
-      for(let gx=-W;gx<=W*2;gx+=46){
+      // Piso arquitectónico reflectante
+      const flrGr = ctx.createLinearGradient(0, horY, 0, H);
+      flrGr.addColorStop(0, '#09111e');
+      flrGr.addColorStop(0.25, '#060c16');
+      flrGr.addColorStop(1, '#03060c');
+      ctx.fillStyle = flrGr;
+      ctx.fillRect(0, horY, W, H - horY);
+
+      // Línea de horizonte con resplandor ambiental
+      const horGlow = ctx.createLinearGradient(0, horY - 14, 0, horY + 18);
+      horGlow.addColorStop(0, 'rgba(56,189,248,0)');
+      horGlow.addColorStop(0.5, `rgba(125,211,252,${0.16 * ambF + 0.05})`);
+      horGlow.addColorStop(1, 'rgba(56,189,248,0)');
+      ctx.fillStyle = horGlow;
+      ctx.fillRect(0, horY - 14, W, 32);
+
+      // Retícula de perspectiva VR en el suelo
+      ctx.strokeStyle = 'rgba(56,189,248,0.07)';
+      ctx.lineWidth = 0.65;
+      for (let gx = -W * 0.6; gx <= W * 1.6; gx += 52) {
         ctx.beginPath();
-        ctx.moveTo(W/2+(gx-W/2)*0.25,horY);
-        ctx.lineTo(gx,H);
+        ctx.moveTo(W / 2 + (gx - W / 2) * 0.22, horY);
+        ctx.lineTo(gx, H);
         ctx.stroke();
       }
-      for(let gy=1;gy<=5;gy++){
-        const yLine=horY+Math.pow(gy/5,1.6)*(H-horY);
+      for (let gy = 1; gy <= 5; gy++) {
+        const yL = horY + Math.pow(gy / 5, 1.65) * (H - horY);
         ctx.beginPath();
-        ctx.moveTo(0,yLine);
-        ctx.lineTo(W,yLine);
+        ctx.moveTo(0, yL);
+        ctx.lineTo(W, yL);
         ctx.stroke();
       }
     } else {
-      const bg=ctx.createRadialGradient(W/2,H*.44,12,W/2,H*.44,Math.max(W,H)*.9);
-      bg.addColorStop(0,'#13233c');bg.addColorStop(.55,'#0a1322');bg.addColorStop(1,'#050911');
-      ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
-
-      const rim=ctx.createRadialGradient(W/2,H/2,30,W/2,H/2,230);
-      rim.addColorStop(0,'rgba(59,130,246,0.11)');
-      rim.addColorStop(1,'rgba(59,130,246,0)');
-      ctx.fillStyle=rim;ctx.fillRect(0,0,W,H);
-
-      ctx.strokeStyle='rgba(59,130,246,.035)';ctx.lineWidth=.45;
-      for(let i=0;i<=20;i++){ctx.beginPath();ctx.moveTo(i*W/20,0);ctx.lineTo(i*W/20,H);ctx.stroke();}
-      for(let i=0;i<=12;i++){ctx.beginPath();ctx.moveTo(0,i*H/12);ctx.lineTo(W,i*H/12);ctx.stroke();}
+      const bg = ctx.createRadialGradient(W / 2, H * 0.44, 15, W / 2, H * 0.44, Math.max(W, H) * 0.9);
+      bg.addColorStop(0, '#14253e');
+      bg.addColorStop(0.55, '#0b1424');
+      bg.addColorStop(1, '#050911');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
     }
 
-    // 2. Sombra de contacto en el suelo (ancla la ventana en el espacio 3D)
-    if(bp>0.15&&!wireMode){
-      const shCenter=proj(LX*22,SB+22,-FD*0.3);
-      const shRx=185*shCenter.sc*bp;
-      const shRy=18*shCenter.sc*bp;
-      const shGr=ctx.createRadialGradient(shCenter.px,shCenter.py,4,shCenter.px,shCenter.py,shRx);
-      shGr.addColorStop(0,`rgba(0,0,0,${0.52*bp})`);
-      shGr.addColorStop(0.6,`rgba(0,0,0,${0.22*bp})`);
-      shGr.addColorStop(1,'rgba(0,0,0,0)');
+    // Luz volumétrica de estudio detrás de la ventana (separa los perfiles del fondo)
+    const studioLight = ctx.createRadialGradient(
+      W / 2 + LX * 65,
+      H * 0.46 + LY * 45,
+      20,
+      W / 2,
+      H * 0.48,
+      270
+    );
+    studioLight.addColorStop(0, `rgba(186, 230, 253, ${0.15 * ambF + 0.04})`);
+    studioLight.addColorStop(0.55, `rgba(59, 130, 246, ${0.07 * ambF})`);
+    studioLight.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = studioLight;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. SOMBRA DE CONTACTO + REFLEJO EN EL SUELO (ancla físicamente la ventana)
+    if (bp > 0.15 && !wireMode && ex < 0.25 && selRef.current === -1) {
+      const shCenter = proj(LX * 26, SB + 24, 0);
+      const shRx = 195 * shCenter.sc * bp;
+      const shRy = 20 * shCenter.sc * bp;
+      const shGr = ctx.createRadialGradient(shCenter.px, shCenter.py, 4, shCenter.px, shCenter.py, shRx);
+      shGr.addColorStop(0, `rgba(0, 0, 0, ${0.65 * bp})`);
+      shGr.addColorStop(0.55, `rgba(0, 0, 0, ${0.28 * bp})`);
+      shGr.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.save();
-      ctx.translate(shCenter.px,shCenter.py);
-      ctx.scale(1,shRy/Math.max(1,shRx));
+      ctx.translate(shCenter.px, shCenter.py);
+      ctx.scale(1, shRy / Math.max(1, shRx));
       ctx.beginPath();
-      ctx.arc(0,0,shRx,0,Math.PI*2);
-      ctx.fillStyle=shGr;
+      ctx.arc(0, 0, shRx, 0, Math.PI * 2);
+      ctx.fillStyle = shGr;
       ctx.fill();
       ctx.restore();
+
+      // Reflejo especular suave de la ventana sobre el piso del estudio VR
+      if (envRef.current) {
+        const reflTop = proj(0, SB + 14, 0);
+        const reflW = 310 * reflTop.sc;
+        const reflH = 44 * reflTop.sc;
+        const rGr = ctx.createLinearGradient(0, reflTop.py, 0, reflTop.py + reflH);
+        rGr.addColorStop(0, `rgba(148, 197, 253, ${0.13 * bp})`);
+        rGr.addColorStop(1, 'rgba(148, 197, 253, 0)');
+        ctx.fillStyle = rGr;
+        ctx.fillRect(reflTop.px - reflW / 2, reflTop.py, reflW, reflH);
+      }
     }
 
-    // ── ASSEMBLED FRAME ──
+    // ── MARCO PERIMETRAL ENSAMBLADO ──
     if(bp>.08&&ex<.05&&selRef.current===-1){
       const mA=Math.min(1,bp/.38);ctx.globalAlpha=mA;
-      box3D(ctx,proj,SL,ST,-FD*.55,SR,ST+FT,0,...ALU,1,LX,LY,.34,.92,wireMode);
-      box3D(ctx,proj,SL,SB-FT,-FD*.55,SR,SB,0,...ALU,1,LX,LY,.34,.92,wireMode);
-      box3D(ctx,proj,SL,ST+FT,-FD*.55,SL+FT,SB-FT,0,...ALU,1,LX,LY,.34,.92,wireMode);
-      box3D(ctx,proj,SR-FT,ST+FT,-FD*.55,SR,SB-FT,0,...ALU,1,LX,LY,.34,.92,wireMode);
-      box3D(ctx,proj,IL,IT,0,IR,IT+7,-FD*.4,...RIL,1,LX,LY,.42,.82,wireMode);
-      box3D(ctx,proj,IL,IB-7,0,IR,IB,-FD*.4,...RIL,1,LX,LY,.42,.82,wireMode);
+      profile3D(ctx,proj,SL,ST,-FD*.55,SR,ST+FT,FD*.22,...ALU,1,LX,LY,.28,.94,wireMode,'top');
+      profile3D(ctx,proj,SL,SB-FT,-FD*.55,SR,SB,FD*.22,...ALU,1,LX,LY,.28,.94,wireMode,'bot');
+      profile3D(ctx,proj,SL,ST+FT,-FD*.55,SL+FT,SB-FT,FD*.22,...ALU,1,LX,LY,.28,.94,wireMode);
+      profile3D(ctx,proj,SR-FT,ST+FT,-FD*.55,SR,SB-FT,FD*.22,...ALU,1,LX,LY,.28,.94,wireMode);
+
+      // Doble riel superior e inferior con canal central realista
+      profile3D(ctx,proj,IL,IT,FD*.16,IR,IT+7,-FD*.48,...RIL,1,LX,LY,.36,.85,wireMode);
+      profile3D(ctx,proj,IL,IB-7,FD*.16,IR,IB,-FD*.48,...RIL,1,LX,LY,.36,.85,wireMode);
+
       if(!wireMode){
-        [[SL+8,ST+8],[SR-8,ST+8],[SL+8,SB-8],[SR-8,SB-8],[0,ST+6],[0,SB-6]].forEach(([x,y])=>drawScrew(ctx,proj,x,y,.5));
-        [[ST+FT,ST+FT+7],[SB-FT-7,SB-FT]].forEach(([ya,yb])=>{
-          const p1=proj(IL,ya,0),p2=proj(IR,ya,0);
-          ctx.lineWidth=3;ctx.strokeStyle='rgba(30,41,59,.62)';ctx.beginPath();ctx.moveTo(p1.px,p1.py);ctx.lineTo(p2.px,p2.py);ctx.stroke();
-          ctx.lineWidth=1.8;ctx.strokeStyle='rgba(56,189,248,.38)';ctx.beginPath();ctx.moveTo(proj(IL,yb,0).px,proj(IL,yb,0).py);ctx.lineTo(proj(IR,yb,0).px,proj(IR,yb,0).py);ctx.stroke();
+        [[SL+8,ST+8],[SR-8,ST+8],[SL+8,SB-8],[SR-8,SB-8],[0,ST+6],[0,SB-6]].forEach(([x,y])=>drawScrew(ctx,proj,x,y,FD*.23));
+        // Canal central de separación entre carril delantero y trasero
+        [[ST+FT+3.5],[SB-FT-3.5]].forEach(([ym])=>{
+          const p1=proj(IL,ym,FD*.17),p2=proj(IR,ym,FD*.17);
+          ctx.lineWidth=2.4;ctx.strokeStyle='rgba(2,6,23,.75)';ctx.beginPath();ctx.moveTo(p1.px,p1.py);ctx.lineTo(p2.px,p2.py);ctx.stroke();
         });
       }
       ctx.globalAlpha=1;
     }
 
-    // ── ASSEMBLED PANELS ──
+    // ── HOJAS ENSAMBLADAS (ORDENADAS POR CARRIL Z REAL: PRIMERO FIJAS ATRÁS, LUEGO MÓVILES ADELANTE) ──
     if(ex<.05&&selRef.current===-1){
-      panels.forEach((panel,i)=>{
+      const renderOrder = panels
+        .map((panel, i) => ({ panel, i, trackZ: panel.m ? 4.5 : -4.5 }))
+        .sort((a, b) => a.trackZ - b.trackZ);
+
+      renderOrder.forEach(({ panel, i, trackZ })=>{
         const ps=.28+(i/NP)*.34,pe=ps+.32;
         const pA=Math.min(1,Math.max(0,(bp-ps)/(pe-ps)));
         if(pA<=0)return;
@@ -1270,63 +1109,60 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
         const dir=getPanelDir(panels,i);
         const oa=openRef.current[i]||0, slide=dir*oa*pw*.82;
         const PL=IL+pw*i+slide, PR=PL+pw, PT=IT, PB=IB;
-        const PC=panel.m?[38,105,212]:[71,85,105];
+        const PC=panel.m?[42,115,224]:[78,92,112];
         const isHov=hovRef.current===i&&buildDoneRef.current;
 
-        box3D(ctx,proj,PL,PT,-FD*.56,PL+VT,PB,0,...PC,1,LX,LY,.30,.92,wireMode);
-        box3D(ctx,proj,PR-VT,PT,-FD*.56,PR,PB,0,...PC,1,LX,LY,.30,.92,wireMode);
-        box3D(ctx,proj,PL+VT,PT,-FD*.56,PR-VT,PT+VT,0,...PC,1,LX,LY,.30,.92,wireMode);
-        box3D(ctx,proj,PL+VT,PB-VT,-FD*.56,PR-VT,PB,0,...PC,1,LX,LY,.30,.92,wireMode);
+        const zFront = trackZ + FD * 0.22;
+        const zBack  = trackZ - FD * 0.35;
+
+        // Sombra proyectada de la hoja delantera sobre la trasera en el traslape
+        if (panel.m && !wireMode) {
+          const sh = [[PL-2, PT+2, trackZ-2], [PR+2, PT+2, trackZ-2], [PR+2, PB-2, trackZ-2], [PL-2, PB-2, trackZ-2]].map(v => proj(v[0], v[1], v[2]));
+          poly3D(ctx, sh, 'rgba(2,6,23,0.34)', null);
+        }
+
+        profile3D(ctx,proj,PL,PT,zBack,PL+VT,PB,zFront,...PC,1,LX,LY,.26,.94,wireMode);
+        profile3D(ctx,proj,PR-VT,PT,zBack,PR,PB,zFront,...PC,1,LX,LY,.26,.94,wireMode);
+        profile3D(ctx,proj,PL+VT,PT,zBack,PR-VT,PT+VT,zFront,...PC,1,LX,LY,.26,.94,wireMode,'top');
+        profile3D(ctx,proj,PL+VT,PB-VT,zBack,PR-VT,PB,zFront,...PC,1,LX,LY,.26,.94,wireMode,'bot');
+
+        // Empaques de neopreno/felpa perimetrales
         if(!wireMode){
-          [[PT+VT+1.5,PT+VT+3.5],[PB-VT-3.5,PB-VT-1.5]].forEach(([ya,yb])=>{
-            const sv=[[PL+VT,ya,0],[PR-VT,ya,0],[PR-VT,yb,0],[PL+VT,yb,0]].map(v=>proj(v[0],v[1],v[2]));
-            faceP(ctx,sv,'rgba(15,23,42,.92)','rgba(71,85,105,.45)',.4);
+          [[PT+VT+1.2,PT+VT+3.2],[PB-VT-3.2,PB-VT-1.2]].forEach(([ya,yb])=>{
+            const sv=[[PL+VT,ya,zFront],[PR-VT,ya,zFront],[PR-VT,yb,zFront],[PL+VT,yb,zFront]].map(v=>proj(v[0],v[1],v[2]));
+            poly3D(ctx,sv,'rgba(10,15,25,.95)','rgba(71,85,105,.5)',.45);
           });
         }
-        glassPBR(ctx,proj,PL+VT,PT+VT,0,PR-VT,PB-VT,-FD*.45,panel.m,pA,wireMode,LX);
+
+        architecturalGlass(ctx,proj,PL+VT,PT+VT,trackZ+FD*.12,PR-VT,PB-VT,trackZ-FD*.22,panel.m,pA,wireMode,LX,rY);
 
         if(panel.m&&buildDoneRef.current&&accRef.current){
           const dir2=getPanelDir(panels,i);
           const HX=dir2>0?PL+12:PR-20, HY=(PT+PB)/2;
-          box3D(ctx,proj,HX-1.5,HY-26,0,HX+9,HY+26,2,71,85,105,pA,LX,LY,.32,.90,wireMode);
-          box3D(ctx,proj,HX-2.5,HY-16,2,HX+11,HY+16,6,100,116,139,pA,LX,LY,.28,.94,wireMode);
-          box3D(ctx,proj,HX-.5,HY-13,5.5,HX+3.5,HY+3,9.5,226,232,240,pA,LX,LY,.14,.96,wireMode);
-          if(!wireMode){
-            [HY-23,HY+23].forEach(ty=>{
-              const tp=proj(HX+3.5,ty,1);
-              const rg=ctx.createRadialGradient(tp.px-tp.sc,tp.py-tp.sc,.5,tp.px,tp.py,4.5*tp.sc);
-              rg.addColorStop(0,'#cbd5e1');rg.addColorStop(.5,'#475569');rg.addColorStop(1,'#0f172a');
-              ctx.globalAlpha=pA;ctx.beginPath();ctx.arc(tp.px,tp.py,4.5*tp.sc,0,Math.PI*2);ctx.fillStyle=rg;ctx.fill();
-              ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=.8;ctx.stroke();
-              ctx.strokeStyle='rgba(15,23,42,.85)';ctx.lineWidth=1;
-              ctx.beginPath();ctx.moveTo(tp.px-2.8*tp.sc,tp.py);ctx.lineTo(tp.px+2.8*tp.sc,tp.py);ctx.stroke();
-              ctx.beginPath();ctx.moveTo(tp.px,tp.py-2.8*tp.sc);ctx.lineTo(tp.px,tp.py+2.8*tp.sc);ctx.stroke();
-              ctx.globalAlpha=1;
-            });
-          }
-          [.26,.74].forEach(f=>drawWheel(ctx,proj,PL+pw*f,IB-VT*.5,0,wireMode));
+          drawLatch(ctx,proj,HX,HY,zFront,pA,LX,LY,wireMode);
+          [.26,.74].forEach(f=>drawWheel(ctx,proj,PL+pw*f,IB-VT*.45,trackZ,wireMode));
 
           const oa2=openRef.current[i]||0;
           if(!oa2||oa2<.05){
-            const cp=proj((PL+PR)/2,(PT+PB)/2,.5);
-            ctx.globalAlpha=isHov?pA*.92:pA*.32;
+            const cp=proj((PL+PR)/2,(PT+PB)/2,zFront+1);
+            ctx.globalAlpha=isHov?pA*.95:pA*.38;
             if(isHov){
-              ctx.fillStyle='rgba(0,0,0,.70)';ctx.beginPath();ctx.arc(cp.px,cp.py,24*cp.sc,0,Math.PI*2);ctx.fill();
-              ctx.strokeStyle='rgba(56,189,248,.75)';ctx.lineWidth=1.2;ctx.stroke();
+              ctx.fillStyle='rgba(4,10,22,.78)';ctx.beginPath();ctx.arc(cp.px,cp.py,24*cp.sc,0,Math.PI*2);ctx.fill();
+              ctx.strokeStyle='rgba(56,189,248,.85)';ctx.lineWidth=1.3;ctx.stroke();
               ctx.fillStyle='#bae6fd';ctx.font=`bold ${Math.round(9*cp.sc)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('ABRIR',cp.px,cp.py-10*cp.sc);
-              ctx.fillStyle='rgba(255,255,255,.9)';ctx.font=`bold ${Math.round(17*cp.sc)}px sans-serif`;ctx.fillText('↔',cp.px,cp.py+4*cp.sc);
+              ctx.fillStyle='#ffffff';ctx.font=`bold ${Math.round(17*cp.sc)}px sans-serif`;ctx.fillText('↔',cp.px,cp.py+4*cp.sc);
             } else {
-              ctx.fillStyle='rgba(255,255,255,.88)';ctx.font=`bold ${Math.round(17*cp.sc)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('↔',cp.px,cp.py);
+              ctx.fillStyle='rgba(255,255,255,.92)';ctx.font=`bold ${Math.round(17*cp.sc)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('↔',cp.px,cp.py);
             }
             ctx.globalAlpha=pA;
           } else {
-            const cp=proj((PL+PR)/2,(PT+PB)/2,.5);
-            ctx.globalAlpha=.9*pA;
-            ctx.beginPath();ctx.arc(cp.px,cp.py,22*cp.sc,0,Math.PI*2);ctx.fillStyle='rgba(0,0,0,.78)';ctx.fill();
-            ctx.strokeStyle='rgba(56,189,248,.65)';ctx.lineWidth=1;ctx.stroke();
+            const cp=proj((PL+PR)/2,(PT+PB)/2,zFront+1);
+            ctx.globalAlpha=.92*pA;
+            ctx.beginPath();ctx.arc(cp.px,cp.py,22*cp.sc,0,Math.PI*2);ctx.fillStyle='rgba(4,10,22,.82)';ctx.fill();
+            ctx.strokeStyle='rgba(56,189,248,.75)';ctx.lineWidth=1.1;ctx.stroke();
             ctx.fillStyle='#bae6fd';ctx.font=`bold ${Math.round(11*cp.sc)}px ${MONO_FONT}`;ctx.textAlign='center';ctx.textBaseline='middle';
             ctx.fillText(`${Math.round(oa2*100)}%`,cp.px,cp.py-5*cp.sc);
-            ctx.font=`${Math.round(7*cp.sc)}px sans-serif`;ctx.fillStyle='rgba(200,200,200,.7)';ctx.fillText('✕ cerrar',cp.px,cp.py+8*cp.sc);
+            ctx.font=`${Math.round(7*cp.sc)}px sans-serif`;ctx.fillStyle='rgba(203,213,225,.8)';ctx.fillText('✕ cerrar',cp.px,cp.py+8*cp.sc);
             ctx.globalAlpha=pA;
           }
         }
@@ -1334,12 +1170,12 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
         if(panel.m&&(openRef.current[i]||0)>.01){
           const oa3=openRef.current[i]||0, sl3=getPanelDir(panels,i)*oa3*pw*.82;
           const GX=getPanelDir(panels,i)>0?IL+pw*i:IL+pw*i+pw+sl3;
-          const shv=[[GX,IT,0],[GX+Math.abs(sl3),IT,0],[GX+Math.abs(sl3),IB,0],[GX,IB,0]].map(v=>proj(v[0],v[1],v[2]));
-          ctx.beginPath();shv.forEach((p,ii)=>ii?ctx.lineTo(p.px,p.py):ctx.moveTo(p.px,p.py));ctx.closePath();ctx.fillStyle='rgba(1,5,10,.88)';ctx.fill();
+          const shv=[[GX,IT,trackZ],[GX+Math.abs(sl3),IT,trackZ],[GX+Math.abs(sl3),IB,trackZ],[GX,IB,trackZ]].map(v=>proj(v[0],v[1],v[2]));
+          ctx.beginPath();shv.forEach((p,ii)=>ii?ctx.lineTo(p.px,p.py):ctx.moveTo(p.px,p.py));ctx.closePath();ctx.fillStyle='rgba(2,6,14,.65)';ctx.fill();
         }
 
         if(i>0&&!panels[i-1].m&&!panel.m)
-          box3D(ctx,proj,IL+pw*i-4,IT,-FD*.5,IL+pw*i+4,IB,0,...ALU,pA,LX,LY,.34,.92,wireMode);
+          profile3D(ctx,proj,IL+pw*i-4,IT,-FD*.45,IL+pw*i+4,IB,FD*.2,...ALU,pA,LX,LY,.28,.94,wireMode);
 
         ctx.globalAlpha=1;
       });
@@ -1407,30 +1243,30 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
       function dimLine(x,y,z,txt,col,right=true){
         const p=proj(x,y,z);const ll=28,off=right?1:-1;
         const ex2=p.px+off*ll,ey=p.py-8;
-        ctx.globalAlpha=la*.8;ctx.strokeStyle=col;ctx.lineWidth=.7;ctx.setLineDash([2.5,2]);
+        ctx.globalAlpha=la*.85;ctx.strokeStyle=col;ctx.lineWidth=.75;ctx.setLineDash([2.5,2]);
         ctx.beginPath();ctx.moveTo(p.px,p.py);ctx.lineTo(ex2,ey);ctx.stroke();ctx.setLineDash([]);
-        ctx.beginPath();ctx.arc(p.px,p.py,2.3,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
-        ctx.globalAlpha=la*.85;ctx.font=`600 8px ${MONO_FONT}`;
+        ctx.beginPath();ctx.arc(p.px,p.py,2.4,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();
+        ctx.globalAlpha=la*.9;ctx.font=`600 8px ${MONO_FONT}`;
         const tw=ctx.measureText(txt).width+9;const tx=right?ex2+2:ex2-tw-2;
-        ctx.fillStyle='rgba(2,6,16,.82)';ctx.fillRect(tx,ey-7,tw,14);
-        ctx.strokeStyle=col;ctx.lineWidth=.55;ctx.strokeRect(tx,ey-7,tw,14);
+        ctx.fillStyle='rgba(4,10,22,.88)';ctx.fillRect(tx,ey-7,tw,14);
+        ctx.strokeStyle=col;ctx.lineWidth=.6;ctx.strokeRect(tx,ey-7,tw,14);
         ctx.fillStyle=col;ctx.textAlign=right?'left':'right';ctx.textBaseline='middle';ctx.fillText(txt,right?ex2+5:ex2-4,ey);ctx.globalAlpha=1;
       }
       dimLine(0,SB+26,0,`↔ ${anchoLabel}`,'#60a5fa');
       dimLine(SL-24,(ST+SB)/2,0,`↕ ${altoLabel}`,'#60a5fa',false);
-      dimLine(SL+7,ST+8,0,'Cabezal','#cbd5e1');
-      dimLine(SL+7,SB-8,0,'Sillar','#cbd5e1');
-      dimLine(SL+FT/2,(ST+SB)/2-28,0,'Jamba Izq.','#cbd5e1',false);
-      dimLine(SR-FT/2,(ST+SB)/2-28,0,'Jamba Der.','#cbd5e1');
-      dimLine(IL+7,IT+3,0,'Riel Sup.','#7aa8c8',false);
-      dimLine(IR-7,IB-3,0,'Riel Inf.','#7aa8c8');
+      dimLine(SL+7,ST+8,FD*.22,'Cabezal','#cbd5e1');
+      dimLine(SL+7,SB-8,FD*.22,'Sillar','#cbd5e1');
+      dimLine(SL+FT/2,(ST+SB)/2-28,FD*.22,'Jamba Izq.','#cbd5e1',false);
+      dimLine(SR-FT/2,(ST+SB)/2-28,FD*.22,'Jamba Der.','#cbd5e1');
+      dimLine(IL+7,IT+3,FD*.16,'Riel Sup.','#7aa8c8',false);
+      dimLine(IR-7,IB-3,FD*.16,'Riel Inf.','#7aa8c8');
       panels.forEach((pan,i)=>{
         const oa4=openRef.current[i]||0,sl4=getPanelDir(panels,i)*oa4*pw*.82;
         const cxp=IL+pw*i+sl4+pw/2;
         const nm = pan.m?`Hoja X${i+1}`:`Hoja O${i+1}`;
         const col = pan.m?'#7dd3fc':'#94a3b8';
         const yOff = i%2===0 ? -18 : 18;
-        dimLine(cxp,(IT+IB)/2+yOff,0,nm,col,i%2===0);
+        dimLine(cxp,(IT+IB)/2+yOff,pan.m?6:-4,nm,col,i%2===0);
       });
     }
 
@@ -1446,27 +1282,27 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
     if(!buildDoneRef.current&&bp>0){
       const idx=Math.min(Math.floor(bp*(perfiles?.length||1)),(perfiles?.length||1)-1);
       const pz=perfiles?.[idx];
-      ctx.fillStyle='rgba(0,0,0,.72)';
+      ctx.fillStyle='rgba(4,10,22,.82)';
       ctx.beginPath();if(ctx.roundRect)ctx.roundRect(W/2-122,H-50,244,36,7);else ctx.rect(W/2-122,H-50,244,36);ctx.fill();
-      ctx.strokeStyle='rgba(37,99,235,.45)';ctx.lineWidth=.8;ctx.stroke();
-      ctx.fillStyle='rgba(37,99,235,.72)';ctx.fillRect(W/2-118,H-46,236*bp,5);
-      ctx.fillStyle='rgba(255,255,255,.28)';ctx.font=`bold 8px ${MONO_FONT}`;ctx.textAlign='center';
+      ctx.strokeStyle='rgba(56,189,248,.45)';ctx.lineWidth=.8;ctx.stroke();
+      ctx.fillStyle='rgba(56,189,248,.82)';ctx.fillRect(W/2-118,H-46,236*bp,5);
+      ctx.fillStyle='rgba(255,255,255,.45)';ctx.font=`bold 8px ${MONO_FONT}`;ctx.textAlign='center';
       ctx.fillText(`ENSAMBLANDO  ${Math.round(bp*100)}%`,W/2,H-28);
-      if(pz){ctx.fillStyle='#93c5fd';ctx.font=`bold 9px ${MONO_FONT}`;ctx.fillText(`${pz.seccion||''} · ${pz.ubicacion}`,W/2,H-14);}
+      if(pz){ctx.fillStyle='#7dd3fc';ctx.font=`bold 9px ${MONO_FONT}`;ctx.fillText(`${pz.seccion||''} · ${pz.ubicacion}`,W/2,H-14);}
     }
 
     if(ex>.02&&ex<.95){
-      ctx.fillStyle='rgba(249,115,22,.55)';ctx.font=`700 9px ${MONO_FONT}`;ctx.textAlign='left';ctx.textBaseline='bottom';
+      ctx.fillStyle='rgba(249,115,22,.65)';ctx.font=`700 9px ${MONO_FONT}`;ctx.textAlign='left';ctx.textBaseline='bottom';
       ctx.fillText(`DESPIECE ${Math.round(ex*100)}%`,12,H-8);
     }
 
     ctx.restore();
 
     if(Math.abs(zoom-1)>.05){
-      ctx.globalAlpha=.7;
-      ctx.fillStyle='rgba(0,0,0,.65)';
+      ctx.globalAlpha=.75;
+      ctx.fillStyle='rgba(4,10,22,.75)';
       ctx.beginPath();if(ctx.roundRect)ctx.roundRect(W-68,10,58,20,5);else ctx.rect(W-68,10,58,20);ctx.fill();
-      ctx.fillStyle='#60a5fa';ctx.font=`600 9px ${MONO_FONT}`;ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillStyle='#38bdf8';ctx.font=`600 9px ${MONO_FONT}`;ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillText(`ZOOM ${zoom.toFixed(1)}×`,W-39,20);
       ctx.globalAlpha=1;
     }
@@ -1529,14 +1365,9 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
     flyRAFs.current={};
     setSelName('');
     startBuild();
-    wallDoneRef.current=new Set();
-    wallStepRef.current=-1;
-    wallDoneAllRef.current=false;
-    if(activeViewRef.current===1) setTimeout(startWallBuild,200);
   },[diseno]);
 
   function onPointerDown(e){
-    if(activeViewRef.current===1){ e.preventDefault?.(); return; }
     if(!buildDoneRef.current)return;
     const cx=e.touches?e.touches[0].clientX:e.clientX;
     const cy2=e.touches?e.touches[0].clientY:e.clientY;
@@ -1547,32 +1378,6 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
   function onPointerMove(e){
     const cx=e.touches?e.touches[0].clientX:e.clientX;
     const cy2=e.touches?e.touches[0].clientY:e.clientY;
-
-    if(activeViewRef.current===1){
-      const cv=cvRef.current; if(!cv)return;
-      const dpr=window.devicePixelRatio||1;
-      const W2=cv.width/dpr,H2=cv.height/dpr;
-      const r=cv.getBoundingClientRect();
-      const mx=(cx-r.left)*(W2/r.width);
-      const my=(cy2-r.top)*(H2/r.height);
-      const wX=W2*.11,wY=H2*.07,wW=W2*.78,wH=H2*.62;
-      const openW2=wW*.40,openH2=wH*.50;
-      const oX=wX+(wW-openW2)/2,oY=wY+(wH-openH2)/2;
-      const pT2=13,rT2=7;
-      const pInnerW2=openW2-pT2*2;
-      const panelW2=pInnerW2/NP;
-      const pBaseX2=oX+pT2,pBaseY2=oY+pT2+rT2;
-      const pInnerH2=openH2-pT2*2-rT2*2;
-      let hi2=-1;
-      for(let i=0;i<NP;i++){
-        if(!panels[i].m)continue;
-        const oa=openRef.current[i]||0,dir=getPanelDir(panels,i),sl=dir*oa*panelW2*.82;
-        const pX2=pBaseX2+panelW2*i+sl;
-        if(mx>=pX2&&mx<=pX2+panelW2&&my>=pBaseY2&&my<=pBaseY2+pInnerH2){hi2=i;break;}
-      }
-      hovRef.current=hi2;
-      return;
-    }
 
     if(dragRef.current){
       const dx=cx-dragRef.current.sx, dy=cy2-dragRef.current.sy;
@@ -1601,34 +1406,6 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
   }
 
   function onPointerUp(e){
-    if(activeViewRef.current===1){
-      if(!wallDoneAllRef.current)return;
-      const cv=cvRef.current; if(!cv)return;
-      const dpr=window.devicePixelRatio||1;
-      const W2=cv.width/dpr,H2=cv.height/dpr;
-      const r=cv.getBoundingClientRect();
-      const ce=e.changedTouches?e.changedTouches[0]:e;
-      const mx=(ce.clientX-r.left)*(W2/r.width);
-      const my=(ce.clientY-r.top)*(H2/r.height);
-      const wX=W2*.11,wY=H2*.07,wW=W2*.78,wH=H2*.62;
-      const openW2=wW*.40,openH2=wH*.50;
-      const oX=wX+(wW-openW2)/2,oY=wY+(wH-openH2)/2;
-      const pT2=13,rT2=7;
-      const pInnerW2=openW2-pT2*2;
-      const panelW2=pInnerW2/NP;
-      const pBaseX2=oX+pT2,pBaseY2=oY+pT2+rT2;
-      const pInnerH2=openH2-pT2*2-rT2*2;
-      for(let i=0;i<NP;i++){
-        if(!panels[i].m)continue;
-        const oa=openRef.current[i]||0,dir=getPanelDir(panels,i),sl=dir*oa*panelW2*.82;
-        const pX2=pBaseX2+panelW2*i+sl;
-        if(mx>=pX2&&mx<=pX2+panelW2&&my>=pBaseY2&&my<=pBaseY2+pInnerH2){
-          const cur=openRef.current[i]||0; animPanel(i,cur>.5?0:1); break;
-        }
-      }
-      return;
-    }
-
     if(!dragRef.current)return;
     const moved=dragRef.current.mv;
     dragRef.current=null;
@@ -1696,16 +1473,8 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
     forceR(n=>n+1);
   }
 
-  function selectPiece(id){
-    if(!explodeOn){ toggleExplode(); }
-    const prev=selRef.current;
-    if(prev===id){ selRef.current=-1; animFly(id,0); setSelName(''); }
-    else { if(prev!==-1)animFly(prev,0); selRef.current=id; animFly(id,1); const found=buildPieces().find(p=>p.id===id); setSelName(found?found.name:''); }
-    forceR(n=>n+1);
-  }
-
   function resetView(){
-    rotRef.current={x:22,y:-32};
+    rotRef.current={x:18,y:-28};
     zoomRef.current=1.0;
     selRef.current=-1;
     Object.keys(flyRefs.current).forEach(k=>animFly(+k,0));
@@ -1740,6 +1509,7 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
           <div style={{display:'flex',gap:6}}>
             <button onClick={()=>setShowLbl(s=>!s)} className="b3">🏷 {showLbl?'ON':'OFF'}</button>
             <button onClick={()=>{setWire(s=>!s);wireRef.current=!wire;}} className={`b3${wire?' on':''}`}>Wire</button>
+            <button onClick={()=>{setEnv(s=>!s);envRef.current=!env;}} className={`b3${env?' on':''}`}>VR Env</button>
             <button onClick={()=>setShowAcc(s=>!s)} className={`b3${showAcc?' on':''}`}>🔩 Acc {showAcc?'ON':'OFF'}</button>
             <button onClick={toggleExplode} className={`b3 o${explodeOn?' on':''}`}><Package size={10}/> {explodeOn?'Ensamblar':'Despiece'}</button>
             <button onClick={()=>startBuild()} className="b3"><RotateCcw size={10}/> Replay</button>
@@ -1754,7 +1524,7 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
               <span style={{fontFamily:T.font,fontSize:'.65rem',fontWeight:700,color:p.m?'#93C5FD':'#64748B'}}>{p.m?'X':'0'}</span>
             </div>
           ))}
-          {[['#4a90e2','X Móvil'],['#5a6070','0 Fijo'],['#cbd5e1','Marco ALU'],['rgba(100,160,220,.5)','Vidrio'],['arrastra','rota y clic']].map(([c,l],i)=>(
+          {[['#38bdf8','X Móvil'],['#64748b','0 Fijo'],['#cbd5e1','Marco ALU'],['rgba(100,160,220,.5)','Vidrio'],['arrastra','rota y clic']].map(([c,l],i)=>(
             <div key={l} style={{display:'flex',alignItems:'center',gap:4}}>
               {i<4&&<div style={{width:11,height:2,background:c,borderRadius:2}}/>}
               <span style={{fontFamily:T.font,fontSize:'.6rem',color:'rgba(255,255,255,.38)',textTransform:'uppercase',letterSpacing:'.03em'}}>{l}</span>
@@ -1792,24 +1562,13 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
       {/* ── Toolbar ── */}
       <div className="tb3">
         <div style={{display:'flex',alignItems:'center',gap:6,flexWrap:'wrap'}}>
-          {activeView===0?(
-            <>
-              <div style={{display:'flex',alignItems:'center',gap:5}}>
-                <div style={{width:6,height:6,borderRadius:'50%',background:explodeOn?'#f97316':'#22c55e',boxShadow:`0 0 6px ${explodeOn?'#f97316':'#22c55e'}`}}/>
-                <span style={{fontFamily:T.font,fontSize:'.68rem',fontWeight:700,color:explodeOn?'#f97316':'#22C55E',letterSpacing:'.08em',textTransform:'uppercase'}}>
-                  {explodeOn?'MODO DESPIECE':'PBR 3D'}{!buildDone&&` · ${buildPct}%`}
-                </span>
-              </div>
-              {selName&&<span className="sb"><span className="sd"/>{selName.toUpperCase()}</span>}
-            </>
-          ):(
-            <div style={{display:'flex',alignItems:'center',gap:5}}>
-              <div style={{width:6,height:6,borderRadius:'50%',background:'#b87333',boxShadow:'0 0 6px #b87333'}}/>
-              <span style={{fontFamily:T.font,fontSize:'.68rem',fontWeight:700,color:'#fcd9a0',letterSpacing:'.08em',textTransform:'uppercase'}}>
-                VISTA EN PARED{!wallDoneAllRef.current&&' · INSTALANDO...'}
-              </span>
-            </div>
-          )}
+          <div style={{display:'flex',alignItems:'center',gap:5}}>
+            <div style={{width:6,height:6,borderRadius:'50%',background:explodeOn?'#f97316':'#22c55e',boxShadow:`0 0 6px ${explodeOn?'#f97316':'#22c55e'}`}}/>
+            <span style={{fontFamily:T.font,fontSize:'.68rem',fontWeight:700,color:explodeOn?'#f97316':'#22C55E',letterSpacing:'.08em',textTransform:'uppercase'}}>
+              {explodeOn?'MODO DESPIECE':'PBR 3D'}{!buildDone&&` · ${buildPct}%`}
+            </span>
+          </div>
+          {selName&&<span className="sb"><span className="sd"/>{selName.toUpperCase()}</span>}
         </div>
         <div style={{display:'flex',gap:4,flexWrap:'wrap',alignItems:'center'}}>
           <div style={{display:'inline-flex',background:T.surfaceAlt,border:`1.5px solid ${T.border}`,borderRadius:7,overflow:'hidden'}}>
@@ -1818,23 +1577,14 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
             <button className={`b3${env?' on':''}`} style={{borderRadius:0,border:'none'}} onClick={()=>{setEnv(s=>!s);envRef.current=!env;}}>env</button>
             <button className={`b3${showAcc?' on':''}`} style={{borderRadius:0,border:'none'}} onClick={()=>setShowAcc(s=>!s)}>acc</button>
           </div>
-          {activeView===0&&(
-            <div style={{display:'inline-flex',background:'rgba(255,255,255,.04)',border:'1px solid rgba(255,255,255,.09)',borderRadius:7,overflow:'hidden'}}>
-              <button className="b3" style={{borderRadius:0,border:'none',fontSize:13,padding:'2px 9px',lineHeight:1}} onClick={()=>{zoomRef.current=Math.min(3.5,zoomRef.current+0.2);}}>＋</button>
-              <button className="b3" style={{borderRadius:0,border:'none',padding:'2px 7px',fontSize:9,minWidth:34,color:'#3b82f6'}} onClick={()=>{zoomRef.current=1.0;}}>1×</button>
-              <button className="b3" style={{borderRadius:0,border:'none',fontSize:13,padding:'2px 9px',lineHeight:1}} onClick={()=>{zoomRef.current=Math.max(0.35,zoomRef.current-0.2);}}>－</button>
-            </div>
-          )}
-          {activeView===0&&(
-            <button onClick={toggleExplode} className={`b3 o${explodeOn?' on':''}`} style={{gap:4}}>
-              <Package size={9}/> {explodeOn?'Ensamblar':'Despiece'}
-            </button>
-          )}
-          {activeView===1&&(
-            <button onClick={()=>{wallDoneRef.current=new Set();wallStepRef.current=0;wallDoneAllRef.current=false;setWallLog('');forceR(n=>n+1);setTimeout(startWallBuild,100);}} className="b3" style={{gap:3,color:'#b87333',borderColor:'rgba(184,115,51,.3)'}}>
-              <RotateCcw size={9}/> Reinstalar
-            </button>
-          )}
+          <div style={{display:'inline-flex',background:'rgba(255,255,255,.04)',border:'1px solid rgba(255,255,255,.09)',borderRadius:7,overflow:'hidden'}}>
+            <button className="b3" style={{borderRadius:0,border:'none',fontSize:13,padding:'2px 9px',lineHeight:1}} onClick={()=>{zoomRef.current=Math.min(3.5,zoomRef.current+0.2);}}>＋</button>
+            <button className="b3" style={{borderRadius:0,border:'none',padding:'2px 7px',fontSize:9,minWidth:34,color:'#3b82f6'}} onClick={()=>{zoomRef.current=1.0;}}>1×</button>
+            <button className="b3" style={{borderRadius:0,border:'none',fontSize:13,padding:'2px 9px',lineHeight:1}} onClick={()=>{zoomRef.current=Math.max(0.35,zoomRef.current-0.2);}}>－</button>
+          </div>
+          <button onClick={toggleExplode} className={`b3 o${explodeOn?' on':''}`} style={{gap:4}}>
+            <Package size={9}/> {explodeOn?'Ensamblar':'Despiece'}
+          </button>
           <button onClick={()=>startBuild()} className="b3" style={{gap:3}}><RotateCcw size={9}/> Replay</button>
           <button onClick={resetView} className="b3">Reset</button>
           <button onClick={onToggleExpand} className="b3 on" style={{gap:3}}><Maximize2 size={9}/> Expandir</button>
@@ -1844,29 +1594,24 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
       {/* Canvas */}
       <div ref={wrapRef} style={{
         position:'relative',overflow:'hidden',
-        background:activeView===0?T.canvas3DBg:'#0a0d14',
-        border:`1px solid ${activeView===0?'rgba(37,99,235,.15)':'rgba(184,115,51,.15)'}`,
+        background:T.canvas3DBg,
+        border:'1px solid rgba(37,99,235,.15)',
         boxShadow:'0 8px 32px rgba(0,0,0,.32)'
       }}>
         {cvEl}
-        {activeView===0&&!buildDone&&(
+        {!buildDone&&(
           <div style={{position:'absolute',bottom:0,left:0,right:0,height:3,background:'rgba(37,99,235,.12)'}}>
             <div style={{height:'100%',width:`${buildPct}%`,background:`linear-gradient(90deg,${T.blueDark},${T.blue},#93C5FD)`,transition:'width .08s linear',borderRadius:2}}/>
           </div>
         )}
-        {selName&&activeView===0&&(
+        {selName&&(
           <div style={{position:'absolute',bottom:10,left:12,pointerEvents:'none'}}>
             <span className="sb"><span className="sd"/>{selName.toUpperCase()}</span>
           </div>
         )}
-        {activeView===0&&buildDone&&!selName&&(
+        {buildDone&&!selName&&(
           <div style={{position:'absolute',bottom:10,right:12,pointerEvents:'none',fontFamily:T.font,fontSize:9,color:explodeOn?'rgba(249,115,22,.45)':'rgba(59,130,246,.4)',letterSpacing:'.05em',textTransform:'uppercase'}}>
             {explodeOn?'clic en pieza para protagonismo':'scroll zoom · arrastra rota · clic X abre'}
-          </div>
-        )}
-        {activeView===1&&wallDoneAllRef.current&&(
-          <div style={{position:'absolute',bottom:10,right:12,pointerEvents:'none',fontFamily:T.font,fontSize:9,color:'rgba(184,115,51,.5)',letterSpacing:'.05em',textTransform:'uppercase'}}>
-            clic en hoja X para abrir
           </div>
         )}
       </div>
@@ -1890,10 +1635,7 @@ function UnifiedCanvas3D({ diseno, anchoLabel, altoLabel, perfiles, expanded, on
       {/* Legend */}
       <div className="lb">
         <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
-          {(activeView===0
-            ?[['#38bdf8','X Móvil'],['#64748b','0 Fijo'],['#cbd5e1','Marco ALU'],['rgba(100,160,220,.5)','Vidrio']]
-            :[['#c8ccc8','Perfil ALU'],['rgba(100,160,220,.5)','Vidrio'],['#9a7050','Ladrillo'],['#d4c5a9','Repello']]
-          ).map(([c,l])=>(
+          {[['#38bdf8','X Móvil'],['#64748b','0 Fijo'],['#cbd5e1','Marco ALU'],['rgba(100,160,220,.5)','Vidrio']].map(([c,l])=>(
             <div key={l} style={{display:'flex',alignItems:'center',gap:3}}>
               <div style={{width:11,height:2.5,background:c,borderRadius:2}}/>
               <span style={{fontSize:9,color:'#334155',textTransform:'uppercase',letterSpacing:'.04em',fontFamily:T.font}}>{l}</span>
