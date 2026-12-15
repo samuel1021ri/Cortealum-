@@ -4,7 +4,6 @@ import api, { descargarReportePdf } from '../../api/client';
 import LOGO_EMBLEMA from '../../assets/logoEmblema';
 import toast from 'react-hot-toast';
 import { convertFormulaToUnit } from '../../utils/unidades';
-import Ventana3D from './Ventana3D';
 
 /* ─────────────────────────────────────────────────────────────────
    CONSTANTS & HELPERS
@@ -2064,7 +2063,7 @@ export default function SimulacionModal({ventana,onClose,onReporteGenerado}){
   return(
     <>
       {expanded3D&&calculo&&(
-        <Ventana3D
+        <UnifiedCanvas3D
           diseno={disLabel}
           anchoLabel={`${fmtVal(rawA,unit)} ${uLabel}`}
           altoLabel={`${fmtVal(rawH,unit)} ${uLabel}`}
@@ -2142,7 +2141,7 @@ export default function SimulacionModal({ventana,onClose,onReporteGenerado}){
                     {/* Canvas unificado */}
                     <div style={{borderRight:isMobile?'none':`1px solid ${T.border}`,borderBottom:isMobile?`1px solid ${T.border}`:'none',overflow:'hidden'}}>
                       {!expanded3D?(
-                        <Ventana3D
+                        <UnifiedCanvas3D
                           diseno={disLabel}
                           anchoLabel={`${fmtVal(rawA,unit)} ${uLabel}`}
                           altoLabel={`${fmtVal(rawH,unit)} ${uLabel}`}
